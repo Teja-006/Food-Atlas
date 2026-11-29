@@ -24,7 +24,6 @@ export function Navbar() {
           <NavLink to="/explore" className={cls}>Explore</NavLink>
           <NavLink to="/map" className={cls}>Map</NavLink>
           <NavLink to="/add" className={cls}>Add a place</NavLink>
-          <NavLink to="/about" className={cls}>About</NavLink>
         </div>
 
         {user ? (
@@ -62,8 +61,18 @@ export function Footer() {
   return (
     <footer>
       <div className="wrap">
-        <div><h3>Food Atlas</h3><p>Find places worth eating at in Hyderabad and beyond.</p></div>
-        <div><h3>Discover</h3><Link to="/about">About</Link><Link to="/explore">Explore</Link><Link to="/map">Map</Link><Link to="/add">Add a place</Link></div>
+        <div>
+          <h3>Food Atlas</h3>
+          <p>Find places worth eating at, from famous kitchens to street stalls only locals know.</p>
+          <h3>Our mission</h3>
+          <p>Make it easy to find places worth eating at, whether it’s a famous kitchen or a street stall only locals know.</p>
+        </div>
+        <div>
+          <h3>Discover</h3>
+          <Link to="/explore">Explore</Link>
+          <Link to="/map">Map</Link>
+          <Link to="/add">Add a place</Link>
+        </div>
         <div><h3>Contact</h3><a href="mailto:hello@foodatlas.example">hello@foodatlas.example</a></div>
         <div><h3>Follow</h3><a href="#top">Instagram</a><a href="#top">X</a><a href="#top">YouTube</a></div>
       </div>

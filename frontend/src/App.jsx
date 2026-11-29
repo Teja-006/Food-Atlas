@@ -13,7 +13,6 @@ import VerifyBanner from "./components/VerifyBanner.jsx";
 import Home from "./pages/Home";
 import Explore from "./pages/Explore";
 import Restaurant from "./pages/Restaurant";
-import About from "./pages/About";
 import Profile from "./pages/Profile";
 import Auth from "./pages/Auth";
 import MapPage from "./pages/MapPage";
@@ -47,7 +46,6 @@ export default function App() {
           <Route path="/explore" element={<Explore />} />
           <Route path="/restaurant/:id" element={<Restaurant />} />
           <Route path="/map" element={<MapPage />} />
-          <Route path="/about" element={<About />} />
 
           <Route
             path="/add"
