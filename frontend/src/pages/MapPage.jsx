@@ -120,7 +120,12 @@ export default function MapPage() {
             zoom={12}
             onLoad={onLoad}
             onIdle={reportBounds}
-            options={{ streetViewControl: false, mapTypeControl: false, fullscreenControl: false }}
+            options={{
+  streetViewControl: false,
+  mapTypeControl: false,
+  fullscreenControl: false,
+  colorScheme: "DARK",
+}}
           >
             {items.map((r) => (
               <Marker
@@ -131,15 +136,28 @@ export default function MapPage() {
               />
             ))}
             {active && (
-              <InfoWindow position={{ lat: active.lat, lng: active.lng }} onCloseClick={() => setActive(null)}>
-                <div>
-                  <strong>{active.name}</strong>
-                  <br />
-                  {active.cuisine}
-                  <br />
-                  <Link to={`/restaurant/${active.id}`}>View details</Link>
-                </div>
-              </InfoWindow>
+              <InfoWindow
+  position={{ lat: active.lat, lng: active.lng }}
+  onCloseClick={() => setActive(null)}
+>
+  <div
+    className="map-popup"
+   style={{
+  width: "190px",
+  maxWidth: "190px",
+  boxSizing: "border-box",
+  padding: "4px 22px 4px 4px",
+  textAlign: "center",
+  overflowWrap: "anywhere",
+}}
+  >
+    <strong style={{ display: "block", fontSize: "15px", lineHeight: 1.35 }}>
+      {active.name}
+    </strong>
+    <div>{active.cuisine}</div>
+    <Link to={`/restaurant/${active.id}`}>View details</Link>
+  </div>
+</InfoWindow>
             )}
           </GoogleMap>
         ) : (

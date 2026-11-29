@@ -73,6 +73,7 @@ export default function RestaurantForm({ initial, onSubmit, submitLabel }) {
     }
     const payload = {
       ...f,
+      cuisine: f.category,
       lat: Number(f.lat),
       lng: Number(f.lng),
       menu_image: f.menu_image || null,
@@ -94,10 +95,6 @@ export default function RestaurantForm({ initial, onSubmit, submitLabel }) {
       <label>Name
         <input required minLength={2} maxLength={120} {...bind("name")} />
       </label>
-      <label>Cuisine
-        <input required placeholder="Indian, Hyderabadi, Biryani" maxLength={120} {...bind("cuisine")} />
-      </label>
-
       <label>Category
         {!customCategory ? (
           <select
