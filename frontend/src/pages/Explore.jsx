@@ -7,7 +7,6 @@ import { Grid, Status } from "../components/ui";
 
 const FALLBACK_COLOR = { a: "#2a3547", b: "#0f1b2d" };
 
-// Waits until the user stops typing before searching.
 function useDebounced(value, delay) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -25,23 +24,21 @@ export default function Explore() {
   const [cats, setCats] = useState([]);
   const debouncedQ = useDebounced(q.trim(), 400);
 
-  
   const { items, total, loading, loadingMore, error, loadMore, hasMore } =
     useRestaurantSearch({ q: debouncedQ, category: cat, sort });
 
-  // Category buttons come from the database, so each one matches real data.
   useEffect(() => {
     api.categories().then(setCats).catch(() => {});
   }, []);
 
+  // Clicking the already-active pill clears it back to "All".
   const setCat = (c) => {
     const n = new URLSearchParams(sp);
-    if (c === "All") n.delete("category");
+    if (c === "All" || c === cat) n.delete("category");
     else n.set("category", c);
     setSp(n);
   };
 
-  // Use the mock colour when the names match, otherwise a neutral colour.
   const colourFor = (name) =>
     grad(CATS.find((x) => x.name === name) || FALLBACK_COLOR);
 
@@ -53,7 +50,7 @@ export default function Explore() {
         <div className="search">
           <input
             aria-label="Search"
-            placeholder="Search by name, cuisine or area"
+            placeholder="Search by name, cuisine, or area (e.g. Madhapur)"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -73,15 +70,16 @@ export default function Explore() {
           <b>All</b>
         </button>
         {cats.map((c) => (
-  <button
-    key={c.name}
-    className={"ct" + (cat === c.name ? " on" : "")}
-    style={{ background: grad(CATS.find((x) => x.name === c.name) || { a: "#2a3547", b: "#0f1b2d" }) }}
-    onClick={() => setCat(c.name)}
-  >
-    <b>{c.name}</b>
-  </button>
-))}
+          <button
+            key={c.name}
+            className={"ct" + (cat === c.name ? " on" : "")}
+            style={{ background: colourFor(c.name) }}
+            onClick={() => setCat(c.name)}
+            title={cat === c.name ? "Tap again to clear" : undefined}
+          >
+            <b>{c.name}</b>
+          </button>
+        ))}
       </div>
 
       <Status loading={loading} error={error}>

@@ -153,9 +153,19 @@ export default function RestaurantForm({ initial, onSubmit, submitLabel }) {
       <label className="full">Address
         <input maxLength={250} {...bind("address")} />
       </label>
+      <h3 className="fh full">Delivery apps (optional)</h3>
+<label>Zomato link
+  <input type="url" placeholder="https://www.zomato.com/..." {...bind("zomato_url")} />
+</label>
+<label>Swiggy link
+  <input type="url" placeholder="https://www.swiggy.com/..." {...bind("swiggy_url")} />
+</label>
       <label>Phone
         <input type="tel" inputMode="numeric" maxLength={10} placeholder="10-digit number" value={f.phone} onChange={setPhone} />
       </label>
+      <label>Business email (optional)
+  <input type="email" placeholder="restaurant@example.com" {...bind("business_email")} />
+</label>
       <label>Hours
         <input placeholder="11:00 AM - 11:00 PM" maxLength={60} {...bind("hours")} />
       </label>

@@ -29,8 +29,9 @@ def _contains(text: str) -> dict:
 # a few") means a field added to the database later cannot leak by accident. Older records
 # created before the review workflow still carry an `added_by` user id; it is not listed here.
 PUBLIC_FIELDS = (
-    "name", "description", "cuisine", "category", "address", "phone", "hours",
-    "images", "menu_image", "rating", "review_count", "created_at", "updated_at",
+    "name", "description", "cuisine", "category", "address", "phone", "business_email", "hours",
+    "images", "menu_image", "zomato_url", "swiggy_url", "rating", "review_count",
+    "created_at", "updated_at",
 )
 
 

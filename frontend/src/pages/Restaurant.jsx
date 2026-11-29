@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth.jsx";
 import { catOf, grad } from "../data/mock";
 import { useRestaurant } from "../data/restaurants";
+import ImageCarousel3D from "../components/ImageCarousel3D.jsx";
 
 export default function Restaurant() {
   const { id } = useParams();
@@ -13,6 +14,7 @@ export default function Restaurant() {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [heroOk, setHeroOk] = useState(true);
 
   useEffect(() => {
     if (!user) { setSaved(false); return undefined; }
@@ -37,36 +39,93 @@ export default function Restaurant() {
 
   const c = catOf(r.cat);
   const dest = Number.isFinite(r.lat) && Number.isFinite(r.lng) ? `${r.lat},${r.lng}` : encodeURIComponent(`${r.name} ${r.address}`);
-  const gallery = [0, 1, 2].map((i) => r.images[i] || null);
+  const galleryImages = (r.images || []).slice(1); // the rest, after the hero shot
+
   return (
-    <div className="wrap">
-      <div className="cover" style={{ background: grad(c) }}>
-        {r.image ? <img src={r.image} alt={r.name} /> : r.name}
+    <div className="wrap rst-page">
+      <div className="rst-hero" style={{ background: grad(c) }}>
+        {r.image && heroOk ? (
+          <img src={r.image} alt="" onError={() => setHeroOk(false)} />
+        ) : (
+          <span className="rst-hero-fallback">No photo yet</span>
+        )}
+        <button
+          type="button"
+          className={"heart-btn" + (saved ? " on" : "")}
+          onClick={toggleSave}
+          disabled={busy}
+          aria-label={saved ? "Remove from favourites" : "Save as favourite"}
+          title={saved ? "Remove from favourites" : "Save as favourite"}
+        >
+          {saved ? "♥" : "♡"}
+        </button>
       </div>
+
+      <h1 className="rst-title">{r.name}</h1>
+      <p className="meta">★ {r.rating.toFixed(1)} · {[r.primary, r.area].filter(Boolean).join(" · ")}</p>
+
+      {r.menu_image && (
+        <div className="rst-menu">
+          <h2 className="rst-h2">Menu</h2>
+          <img src={r.menu_image} alt="Menu" loading="lazy" />
+        </div>
+      )}
+
       <div className="two">
         <div>
-          <h1 style={{ fontSize: "clamp(34px,5vw,54px)" }}>{r.name}</h1>
-          <p className="meta">★ {r.rating.toFixed(1)} · {[r.primary, r.area].filter(Boolean).join(" · ")}</p>
-          {r.about && (<><h2 style={{ fontSize: 26, margin: "28px 0 8px" }}>About</h2><p style={{ color: "var(--mute)" }}>{r.about}</p></>)}
-          <h2 style={{ fontSize: 26, margin: "28px 0 0" }}>Gallery</h2>
-          <div className="gal">
-            {gallery.map((img, i) => (
-              <div key={i} style={{ background: img ? `center/cover url(${img})` : grad({ a: i % 2 ? c.b : c.a, b: i % 2 ? c.a : c.b }) }} />
-            ))}
-          </div>
-          <h2 style={{ fontSize: 26, margin: "36px 0 8px" }}>Reviews</h2>
-          <p className="meta">{r.reviews ? `${r.reviews} reviews so far.` : "No reviews yet."} Written reviews are coming soon.</p>
+          {r.about && (
+            <>
+              <h2 className="rst-h2">About</h2>
+              <p style={{ color: "var(--mute)" }}>{r.about}</p>
+            </>
+          )}
+
+          {galleryImages.length > 0 && (
+            <>
+              <h2 className="rst-h2">Photos</h2>
+              <ImageCarousel3D images={galleryImages} />
+            </>
+          )}
+
+          <h2 className="rst-h2">Reviews</h2>
+          <p className="meta">Reviews are coming soon.</p>
         </div>
+
         <aside className="box" style={{ alignSelf: "start" }}>
           <h3 style={{ fontSize: 22 }}>Details</h3>
           <dl>
+            {r.phone && (<><dt>Phone</dt><dd><a href={`tel:${r.phone}`}>{r.phone}</a></dd></>)}
+            {r.business_email && (<><dt>Email</dt><dd><a href={`mailto:${r.business_email}`}>{r.business_email}</a></dd></>)}
             {r.cuisine && (<><dt>Cuisine</dt><dd>{r.cuisine}</dd></>)}
             {r.address && (<><dt>Address</dt><dd>{r.address}</dd></>)}
             {r.hours && (<><dt>Hours</dt><dd>{r.hours}</dd></>)}
-            {r.phone && (<><dt>Phone</dt><dd><a href={`tel:${r.phone}`}>{r.phone}</a></dd></>)}
-            {r.price && (<><dt>Price</dt><dd>{r.price}</dd></>)}
           </dl>
-          <a className="btn" style={{ width: "100%", marginTop: 20, textAlign: "center" }} href={`https://www.google.com/maps/dir/?api=1&destination=${dest}`} target="_blank" rel="noopener noreferrer">Get directions</a>
+
+          <a
+            className="btn"
+            style={{ width: "100%", marginTop: 20, textAlign: "center" }}
+            href={`https://www.google.com/maps/dir/?api=1&destination=${dest}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Get directions
+          </a>
+
+          {(r.zomato_url || r.swiggy_url) && (
+            <div className="delivery-links">
+              {r.zomato_url && (
+                <a className="btn ghost" style={{ width: "100%" }} href={r.zomato_url} target="_blank" rel="noopener noreferrer">
+                  Order on Zomato
+                </a>
+              )}
+              {r.swiggy_url && (
+                <a className="btn ghost" style={{ width: "100%" }} href={r.swiggy_url} target="_blank" rel="noopener noreferrer">
+                  Order on Swiggy
+                </a>
+              )}
+            </div>
+          )}
+
           <button className="btn ghost" style={{ width: "100%", marginTop: 10 }} onClick={toggleSave} disabled={busy}>
             {saved ? "Saved · Remove" : "Save this place"}
           </button>

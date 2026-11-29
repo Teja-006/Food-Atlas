@@ -1,7 +1,7 @@
 import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")  # keeps \t \n \r
 _PHONE = re.compile(r"[0-9+()\-\s.]*")
@@ -27,6 +27,9 @@ class SubmissionIn(BaseModel):
     price_range: Literal["₹", "₹₹", "₹₹₹", "₹₹₹₹"] | None = None
     images: list[HttpUrl] = Field(default_factory=list, max_length=6)
     menu_image: HttpUrl | None = None
+    business_email: EmailStr | None = None
+    zomato_url: HttpUrl | None = None
+    swiggy_url: HttpUrl | None = None
 
     @field_validator("phone")
     @classmethod
