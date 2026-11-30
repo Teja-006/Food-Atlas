@@ -229,10 +229,6 @@ export default function Profile() {
         </form>
       )}
 
-      <section style={{ paddingBottom: 0 }}>
-        <h2 style={{ fontSize: 28 }}>Favourite restaurants</h2>
-        <p className="meta">Favourite restaurants are not connected yet.</p>
-      </section>
 
       <section style={{ paddingBottom: 0 }}>
         <h2 style={{ fontSize: 28 }}>Saved places</h2>

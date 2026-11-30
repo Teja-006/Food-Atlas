@@ -3,55 +3,65 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { catOf, grad } from "../data/mock";
 import { api, savedPlacesOnce, clearSavedCache } from "../api";
 import { useAuth } from "../auth.jsx";
+import Logo from "./Logo.jsx";
 
 export function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   const cls = ({ isActive }) => (isActive ? "on" : "");
   const initial = (user?.name || user?.email || "?")[0].toUpperCase();
 
   async function handleLogout() {
+    setOpen(false);
     await logout();
     navigate("/");
   }
 
   return (
-    <nav>
-      <div className="wrap">
-        <Link className="logo" to="/">Food Atlas</Link>
+    <nav className={open ? "nav-open" : ""}>
+      <div className="wrap nav-row">
+        <Link className="nav-logo" to="/" onClick={() => setOpen(false)} aria-label="Food Atlas home">
+  <Logo size={30} />
+</Link>
+
         <div className="links">
-          <NavLink to="/" end className={cls}>Home</NavLink>
-          <NavLink to="/explore" className={cls}>Explore</NavLink>
-          <NavLink to="/map" className={cls}>Map</NavLink>
-          <NavLink to="/add" className={cls}>Add a place</NavLink>
+          <NavLink to="/explore" className={cls} onClick={() => setOpen(false)}>Explore</NavLink>
+          <NavLink to="/map" className={cls} onClick={() => setOpen(false)}>Map</NavLink>
+          <NavLink to="/add" className={cls} onClick={() => setOpen(false)}>Add a place</NavLink>
         </div>
 
-        {user ? (
-          <div className="navbar-account">
-            <Link className="btn acct avatar-link" to="/profile">
-              {user.photo_url ? (
-                <img className="avatar-thumb" src={user.photo_url} alt="" />
-              ) : (
-                <span className="avatar-thumb avatar-fallback">{initial}</span>
-              )}
-            </Link>
-            <button
-              type="button"
-              className="logout-icon-btn"
-              onClick={handleLogout}
-              title="Log out"
-              aria-label="Log out"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-            </button>
-          </div>
-        ) : (
-          <Link className="btn acct" to="/login">Log in</Link>
-        )}
+        <div className="nav-right">
+          {user ? (
+            <>
+              <Link className="btn acct avatar-link" to="/profile" onClick={() => setOpen(false)}>
+                {user.photo_url ? (
+                  <img className="avatar-thumb" src={user.photo_url} alt="" />
+                ) : (
+                  <span className="avatar-thumb avatar-fallback">{initial}</span>
+                )}
+              </Link>
+              <button type="button" className="logout-icon-btn" onClick={handleLogout} title="Log out" aria-label="Log out">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+              </button>
+            </>
+          ) : (
+            <Link className="btn acct" to="/login" onClick={() => setOpen(false)}>Log in</Link>
+          )}
+          <button
+            type="button"
+            className="nav-toggle"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-label={open ? "Close menu" : "Open menu"}
+          >
+            <span /><span /><span />
+          </button>
+        </div>
       </div>
     </nav>
   );
