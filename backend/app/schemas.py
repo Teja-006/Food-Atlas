@@ -37,15 +37,6 @@ class SubmissionIn(BaseModel):
         if v and not _PHONE10.fullmatch(v):
             raise ValueError("phone number must be exactly 10 digits")
         return v
-        return v
-
-    @field_validator("phone")
-    @classmethod
-    def _phone_shape(cls, v: str) -> str:
-        if not _PHONE.fullmatch(v):
-            raise ValueError("phone may only contain digits, spaces and + - ( ) .")
-        return v
-
 
 class RejectIn(BaseModel):
     """The reason is shown to the person who submitted the place, so keep it polite."""
