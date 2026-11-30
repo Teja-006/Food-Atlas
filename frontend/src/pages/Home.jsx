@@ -3,6 +3,7 @@ import { useState } from "react";
 import { CATS, grad } from "../data/mock";
 import { useRestaurants } from "../data/restaurants";
 import { Grid, CategoryTile, Status } from "../components/ui";
+import Logo from "../components/Logo.jsx";
 
 const MOSAIC = [[0, 280], [3, 190], [5, 210], [1, 260], [8, 180], [6, 220]];
 
@@ -26,8 +27,8 @@ export default function Home() {
     <div className="wrap">
       <div className="hero">
         <div>
-          <Link to="/" className="home-logo" aria-label="Food Atlas home">
-            <img src="/logo.png" alt="Food Atlas" />
+                    <Link to="/" className="home-logo" aria-label="Food Atlas home">
+            <Logo size={64} />
           </Link>
           <p>Explore hidden gems, popular restaurants and unforgettable food experiences.</p>
           <form className="search" onSubmit={go}>
