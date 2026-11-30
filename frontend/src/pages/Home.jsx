@@ -3,8 +3,6 @@ import { useState } from "react";
 import { CATS, grad } from "../data/mock";
 import { useRestaurants } from "../data/restaurants";
 import { Grid, CategoryTile, Status } from "../components/ui";
-import Logo from "../components/Logo.jsx";
-
 
 const MOSAIC = [[0, 280], [3, 190], [5, 210], [1, 260], [8, 180], [6, 220]];
 
@@ -17,12 +15,19 @@ export default function Home() {
     nav(q ? `/explore?q=${encodeURIComponent(q)}` : "/explore");
   };
 
+  // Only "Hidden gems" is still shown below, so this is the only list we need.
+  const gems = items
+    .filter((r) => r.rating >= 4.3)
+    .sort((a, b) => a.reviews - b.reviews)
+    .slice(0, 3);
+  const st = { loading, error };
+
   return (
     <div className="wrap">
       <div className="hero">
         <div>
-                    <Link to="/" className="home-logo" aria-label="Food Atlas home">
-            <Logo size={64} />
+          <Link to="/" className="home-logo" aria-label="Food Atlas home">
+            <img src="/logo.png" alt="Food Atlas" />
           </Link>
           <p>Explore hidden gems, popular restaurants and unforgettable food experiences.</p>
           <form className="search" onSubmit={go}>
@@ -56,7 +61,12 @@ export default function Home() {
         </div>
       </section>
 
-
+      {gems.length > 0 && (
+        <section>
+          <h2>Hidden gems</h2>
+          <Status {...st}><Grid list={gems} min={320} /></Status>
+        </section>
+      )}
 
       <section>
         <div className="cta">
