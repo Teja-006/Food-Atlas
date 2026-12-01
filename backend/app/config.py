@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     mongo_uri: str
     mongo_db: str = "FoodAtlas"
     firebase_project_id: str
-    cors_origins: str = "https://food-atlas-nine.vercel.app"
+    cors_origins: str = "http://localhost:5173,https://food-atlas-nine.vercel.app"
 
     # --- Admin review (SecureAccess) -------------------------------------------------
     # PUBLIC half of the key pair SecureAccess signs admin tokens with. Safe to store in
@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     @property
     def origins(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        return [origin.strip() for origin in self.cors_origins.split(",")]
 
     @property
     def is_production(self) -> bool:
