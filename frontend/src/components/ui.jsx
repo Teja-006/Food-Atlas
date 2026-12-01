@@ -22,7 +22,7 @@ export function Navbar() {
     <nav className={open ? "nav-open" : ""}>
       <div className="wrap nav-row">
         <Link className="nav-logo" to="/" onClick={() => setOpen(false)} aria-label="Food Atlas home">
-  <Logo size={30} />
+  <Logo size={59}/>
 </Link>
 
         <div className="links">

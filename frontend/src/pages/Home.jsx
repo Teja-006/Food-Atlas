@@ -28,7 +28,7 @@ export default function Home() {
       <div className="hero">
         <div>
                     <Link to="/" className="home-logo" aria-label="Food Atlas home">
-            <Logo size={64} />
+            <Logo size={160} />
           </Link>
           <p>Explore hidden gems, popular restaurants and unforgettable food experiences.</p>
           <form className="search" onSubmit={go}>
