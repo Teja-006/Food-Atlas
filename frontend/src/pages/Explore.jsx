@@ -86,7 +86,7 @@ export default function Explore() {
         {items.length ? (
           <>
             <p className="meta">Showing {items.length} of {total}</p>
-            <Grid list={items} />
+            <Grid list={items} dense />
             {hasMore && (
               <div style={{ textAlign: "center", margin: "24px 0" }}>
                 <button className="btn" onClick={loadMore} disabled={loadingMore}>

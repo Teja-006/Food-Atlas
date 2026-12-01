@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { GoogleMap, InfoWindow, Marker, useJsApiLoader } from "@react-google-maps/api";
+import { GoogleMap, InfoWindow, useJsApiLoader } from "@react-google-maps/api";
+import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { api } from "../api";
 import { DEFAULT_CENTER, ratingLabel } from "../lib/mapkit";
+import { pinIcon } from "../lib/markerIcons";
 
 const MAX_MARKERS = 200;
 const containerStyle = { width: "100%", height: "100%" };
 const LOADER_ID = "food-atlas-google-maps";
+const MAP_OPTIONS = { streetViewControl: false, mapTypeControl: false, fullscreenControl: false };
 
 export default function MapPage() {
   const { isLoaded, loadError } = useJsApiLoader({
@@ -15,6 +18,7 @@ export default function MapPage() {
   });
 
   const mapRef = useRef(null);
+  const clusterRef = useRef(null);
   const [category, setCategory] = useState("All");
   const [cats, setCats] = useState([]);
   const [items, setItems] = useState([]);
@@ -29,8 +33,7 @@ export default function MapPage() {
   }, []);
 
   const reportBounds = useCallback(() => {
-    const map = mapRef.current;
-    const b = map?.getBounds();
+    const b = mapRef.current?.getBounds();
     if (!b) return;
     const sw = b.getSouthWest();
     const ne = b.getNorthEast();
@@ -64,6 +67,61 @@ export default function MapPage() {
     };
   }, [bbox, category]);
 
+  // Build the clustered markers whenever the list changes.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !window.google) return;
+    const g = window.google.maps;
+
+    if (!clusterRef.current) {
+      clusterRef.current = new MarkerClusterer({
+        map,
+        markers: [],
+        renderer: {
+          render: ({ count, position }) =>
+            new g.Marker({
+              position,
+              label: { text: String(count), color: "#ffffff", fontWeight: "700", fontSize: "13px" },
+              icon: {
+                path: g.SymbolPath.CIRCLE,
+                scale: 18,
+                fillColor: "#a8814a",
+                fillOpacity: 1,
+                strokeColor: "#ffffff",
+                strokeWeight: 2,
+              },
+              zIndex: Number(g.Marker.MAX_ZINDEX) + count,
+            }),
+        },
+      });
+    }
+
+    const cluster = clusterRef.current;
+    cluster.clearMarkers();
+
+    const markers = items.map((r) => {
+      const label = ratingLabel(r.rating);
+      const m = new g.Marker({
+        position: { lat: r.lat, lng: r.lng },
+        title: r.name,
+        icon: pinIcon(label, false),
+      });
+      m.addListener("click", () => {
+        setFocus([r.lat, r.lng]);
+        setActive(r);
+      });
+      m.addListener("mouseover", () => m.setIcon(pinIcon(label, true)));
+      m.addListener("mouseout", () => m.setIcon(pinIcon(label, false)));
+      return m;
+    });
+
+    cluster.addMarkers(markers);
+  }, [items]);
+
+  useEffect(() => {
+    return () => clusterRef.current?.clearMarkers();
+  }, []);
+
   useEffect(() => {
     if (focus && mapRef.current) {
       mapRef.current.panTo({ lat: focus[0], lng: focus[1] });
@@ -76,6 +134,11 @@ export default function MapPage() {
       (p) => setFocus([p.coords.latitude, p.coords.longitude]),
       () => setError("Location permission was denied.")
     );
+
+  const choose = (r) => {
+    setFocus([r.lat, r.lng]);
+    setActive(r);
+  };
 
   return (
     <main className="mapview">
@@ -90,16 +153,19 @@ export default function MapPage() {
           </label>
           <button className="btn btn-ghost" onClick={locate}>Near me</button>
         </div>
+
         {loadError && <p className="error" role="alert">Could not load the map. Check the API key.</p>}
         {error && <p className="error" role="alert">{error}</p>}
+
         <p className="muted small">
           Showing {items.length} of {total} in this area
           {total > MAX_MARKERS && ". Zoom in to see more."}
         </p>
+
         <ul className="map-list">
           {items.map((r) => (
             <li key={r.id}>
-              <button onClick={() => { setFocus([r.lat, r.lng]); setActive(r); }}>
+              <button onClick={() => choose(r)}>
                 <span className="stamp pin">{ratingLabel(r.rating)}</span>
                 <span>
                   <strong>{r.name}</strong>
@@ -120,44 +186,21 @@ export default function MapPage() {
             zoom={12}
             onLoad={onLoad}
             onIdle={reportBounds}
-            options={{
-  streetViewControl: false,
-  mapTypeControl: false,
-  fullscreenControl: false,
-  colorScheme: "DARK",
-}}
+            onClick={() => setActive(null)}
+            options={MAP_OPTIONS}
           >
-            {items.map((r) => (
-              <Marker
-                key={r.id}
-                position={{ lat: r.lat, lng: r.lng }}
-                label={{ text: ratingLabel(r.rating), fontSize: "11px", fontWeight: "700" }}
-                onClick={() => setActive(r)}
-              />
-            ))}
             {active && (
               <InfoWindow
-  position={{ lat: active.lat, lng: active.lng }}
-  onCloseClick={() => setActive(null)}
->
-  <div
-    className="map-popup"
-   style={{
-  width: "190px",
-  maxWidth: "190px",
-  boxSizing: "border-box",
-  padding: "4px 22px 4px 4px",
-  textAlign: "center",
-  overflowWrap: "anywhere",
-}}
-  >
-    <strong style={{ display: "block", fontSize: "15px", lineHeight: 1.35 }}>
-      {active.name}
-    </strong>
-    <div>{active.cuisine}</div>
-    <Link to={`/restaurant/${active.id}`}>View details</Link>
-  </div>
-</InfoWindow>
+                position={{ lat: active.lat, lng: active.lng }}
+                onCloseClick={() => setActive(null)}
+              >
+                <div className="map-popup">
+                  <strong>{active.name}</strong>
+                  <div>{active.cuisine}</div>
+                  {active.address && <div className="map-popup-addr">{active.address}</div>}
+                  <Link to={`/restaurant/${active.id}`}>View details →</Link>
+                </div>
+              </InfoWindow>
             )}
           </GoogleMap>
         ) : (

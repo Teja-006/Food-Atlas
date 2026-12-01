@@ -164,7 +164,8 @@ export function RestaurantCard({ r, big }) {
   );
 }
 
-export function Grid({ list, min }) {
+export function Grid({ list, min, dense }) {
+  if (dense) return <div className="grid dense">{list.map((r) => <RestaurantCard key={r.id} r={r} />)}</div>;
   const style = min ? { gridTemplateColumns: `repeat(auto-fill,minmax(${min}px,1fr))` } : undefined;
   return (
     <div className="grid" style={style}>
