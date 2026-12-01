@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     mongo_uri: str
     mongo_db: str = "FoodAtlas"
     firebase_project_id: str
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,https://food-atlas-nine.vercel.app"
 
     # --- Admin review (SecureAccess) -------------------------------------------------
     # PUBLIC half of the key pair SecureAccess signs admin tokens with. Safe to store in
