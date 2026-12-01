@@ -27,19 +27,43 @@ export default function Home() {
     <div className="wrap">
       <div className="hero">
         <div>
-                    <Link to="/" className="home-logo" aria-label="Food Atlas home">
-            <Logo size={160} />
-          </Link>
-          <p>Explore hidden gems, popular restaurants and unforgettable food experiences.</p>
-          <form className="search" onSubmit={go}>
-            <input
-              aria-label="Search restaurants"
-              placeholder="Try biryani, cafe, Himayatnagar"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <button className="btn">Search</button>
-          </form>
+         <div className="hero-brand">
+  <span className="hero-eyebrow">
+    <span className="hero-eyebrow-line" />
+    YOUR CITY, SERVED
+  </span>
+
+  <h1>
+    Food <span>Atlas</span>
+    <span className="hero-period"></span>
+  </h1>
+
+  <p className="hero-description">
+    Find your next favourite bite.
+    <br />
+    From hidden gems to local legends.
+  </p>
+</div>
+         <div className="search-section">
+  <label className="search-label" htmlFor="restaurant-search">
+    WHAT ARE YOU CRAVING?
+  </label>
+
+  <form className="search" onSubmit={go}>
+    <input
+      id="restaurant-search"
+      type="search"
+      aria-label="Search restaurants"
+      placeholder="Try biryani, a café, or Himayatnagar"
+      value={q}
+      onChange={(e) => setQ(e.target.value)}
+    />
+
+    <button className="btn" type="submit">
+      Search <span aria-hidden="true">→</span>
+    </button>
+  </form>
+</div>
           <Link className="btn ghost" to="/explore">Explore restaurants</Link>
         </div>
         <div className="mosaic">

@@ -83,9 +83,11 @@ export function Footer() {
           <Link to="/map">Map</Link>
           <Link to="/add">Add a place</Link>
         </div>
-        <div><h3>Contact</h3><a href="mailto:hello@foodatlas.example">hello@foodatlas.example</a></div>
-        <div><h3>Follow</h3><a href="#top">Instagram</a><a href="#top">X</a><a href="#top">YouTube</a></div>
       </div>
+      <div className="footer-bottom">
+  <span>© 2026 Food Atlas</span>
+  <span>Made for food lovers in Hyderabad.</span>
+</div>
     </footer>
   );
 }
