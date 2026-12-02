@@ -5,7 +5,7 @@ import { useAuth } from "../auth.jsx";
 import { catOf, grad } from "../data/mock";
 import { useRestaurant } from "../data/restaurants";
 import PhotoCarousel from "../components/PhotoCarousel.jsx";
-import "../restaurant.css";
+
 
 export default function Restaurant() {
   const { id } = useParams();

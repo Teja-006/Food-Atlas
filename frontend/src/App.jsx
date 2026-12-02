@@ -19,8 +19,7 @@ import MapPage from "./pages/MapPage";
 import { AddSpot } from "./pages/Spot";
 import MySubmissions from "./pages/MySubmissions";
 
-import "./index.css";
-import "./wired.css";
+import "./styles/theme.css";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
