@@ -54,7 +54,7 @@ export default function Home() {
       id="restaurant-search"
       type="search"
       aria-label="Search restaurants"
-      placeholder="Try biryani, a café, or Himayatnagar"
+      placeholder="Try biryani, or Himayatnagar"
       value={q}
       onChange={(e) => setQ(e.target.value)}
     />
