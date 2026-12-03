@@ -27,10 +27,9 @@ class ApiClient {
   Future<dynamic> get(String path, {Map<String, String?> query = const {}}) =>
       request('GET', path, query: query);
 
-  Future<dynamic> post(String path, {required Object body}) =>
-      request('POST', path, body: body);
+  Future<dynamic> post(String path, {Object? body}) => request('POST', path, body: body);
 
-  Future<dynamic> put(String path) => request('PUT', path);
+  Future<dynamic> put(String path, {Object? body}) => request('PUT', path, body: body);
 
   Future<dynamic> delete(String path) => request('DELETE', path);
 
@@ -53,30 +52,30 @@ class ApiClient {
     if (token != null) {
       headers['Authorization'] = 'Bearer $token';
     }
-    if (body != null) {
+    final encodedBody = body == null ? null : jsonEncode(body);
+    if (encodedBody != null) {
       headers['Content-Type'] = 'application/json';
     }
 
     try {
-      final encoded = body == null ? null : jsonEncode(body);
       final future = switch (method) {
-        'POST' => _client.post(uri, headers: headers, body: encoded),
-        'PUT' => _client.put(uri, headers: headers),
+        'POST' => _client.post(uri, headers: headers, body: encodedBody),
+        'PUT' => _client.put(uri, headers: headers, body: encodedBody),
         'DELETE' => _client.delete(uri, headers: headers),
         _ => _client.get(uri, headers: headers),
       };
       final response = await future.timeout(const Duration(seconds: 25));
-      final decoded = response.bodyBytes.isEmpty
+      final body = response.bodyBytes.isEmpty
           ? null
           : jsonDecode(utf8.decode(response.bodyBytes));
 
       if (response.statusCode >= 400) {
         throw ApiException(
-          _detailOf(decoded, response.statusCode),
+          _detailOf(body, response.statusCode),
           statusCode: response.statusCode,
         );
       }
-      return decoded;
+      return body;
     } on ApiException {
       rethrow;
     } catch (_) {
@@ -86,21 +85,11 @@ class ApiClient {
     }
   }
 
-  /// Turns FastAPI error bodies into a readable message.
   String _detailOf(dynamic body, int status) {
     if (status == 401) return 'Please sign in to continue.';
     if (status == 404) return 'Not found.';
-    if (body is Map) {
-      final detail = body['detail'];
-      if (detail is String) return detail;
-      if (detail is List && detail.isNotEmpty && detail.first is Map) {
-        final first = detail.first as Map;
-        final field = (first['loc'] is List && (first['loc'] as List).isNotEmpty)
-            ? (first['loc'] as List).last.toString()
-            : '';
-        final msg = first['msg']?.toString() ?? 'Invalid value';
-        return field.isEmpty ? msg : '$field: $msg';
-      }
+    if (body is Map && body['detail'] is String) {
+      return body['detail'] as String;
     }
     return 'Something went wrong (error $status).';
   }

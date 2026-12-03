@@ -1,20 +1,29 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
 /// Responsive shell for the whole app.
 ///
-/// - Window narrower than [maxWidth]: the app fills the screen (mobile layout).
-/// - Window wider than [maxWidth]: the app is centred at a phone-like width,
-///   with the surrounding area drawn in the sand colour.
+/// - Window no wider than [maxWidth] (phones): the app fills the screen.
+/// - Wider windows (tablets, laptops): the app is centred in a phone-width
+///   column. On tall windows the column floats as a rounded card with a soft
+///   shadow; on short windows it fills the full height.
 ///
-/// MediaQuery is overridden inside the frame so that SafeArea, keyboard
-/// insets and any size checks see the phone-sized column, not the whole window.
+/// MediaQuery is overridden inside the frame so SafeArea, keyboard insets and
+/// size checks see the phone-sized column, not the whole window.
 class PhoneFrame extends StatelessWidget {
-  const PhoneFrame({super.key, required this.child, this.maxWidth = 430});
+  const PhoneFrame({
+    super.key,
+    required this.child,
+    this.maxWidth = 430,
+    this.maxHeight = 920,
+  });
 
   final Widget child;
   final double maxWidth;
+  final double maxHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -24,30 +33,30 @@ class PhoneFrame extends StatelessWidget {
           return child;
         }
 
-        final height = constraints.maxHeight;
+        final floating = constraints.maxHeight >= 760;
+        final height = floating
+            ? math.min(constraints.maxHeight - 48, maxHeight)
+            : constraints.maxHeight;
         final media = MediaQuery.of(context);
 
         return ColoredBox(
           color: FoodColors.sand,
           child: Center(
-            child: SizedBox(
+            child: Container(
               width: maxWidth,
               height: height,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: FoodColors.ivory,
-                  boxShadow: [
-                    BoxShadow(
-                      color: FoodColors.espresso.withOpacity(0.10),
-                      blurRadius: 40,
-                      offset: const Offset(0, 12),
-                    ),
-                  ],
-                ),
-                child: MediaQuery(
-                  data: media.copyWith(size: Size(maxWidth, height)),
-                  child: ClipRect(child: child),
-                ),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: FoodColors.ivory,
+                borderRadius: BorderRadius.circular(floating ? 36 : 0),
+                border: floating
+                    ? Border.all(color: FoodColors.beige, width: 1.5)
+                    : null,
+                boxShadow: FoodShadows.lifted,
+              ),
+              child: MediaQuery(
+                data: media.copyWith(size: Size(maxWidth, height)),
+                child: child,
               ),
             ),
           ),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 
+/// Soft rounded input with a leading icon. The [label] is shown as the
+/// placeholder (as in the design); [hint] becomes small helper text below.
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
@@ -13,6 +15,7 @@ class AppTextField extends StatefulWidget {
     this.validator,
     this.isPassword = false,
     this.textInputAction,
+    this.maxLines = 1,
   });
 
   final String label;
@@ -23,6 +26,7 @@ class AppTextField extends StatefulWidget {
   final FormFieldValidator<String>? validator;
   final bool isPassword;
   final TextInputAction? textInputAction;
+  final int maxLines;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -33,7 +37,7 @@ class _AppTextFieldState extends State<AppTextField> {
 
   OutlineInputBorder _border(Color color, {double width = 1}) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       borderSide: BorderSide(color: color, width: width),
     );
   }
@@ -45,26 +49,35 @@ class _AppTextFieldState extends State<AppTextField> {
       keyboardType: widget.keyboardType,
       textInputAction: widget.textInputAction,
       obscureText: widget.isPassword && _hidden,
+      maxLines: widget.isPassword ? 1 : widget.maxLines,
       validator: widget.validator,
       autovalidateMode: AutovalidateMode.onUserInteraction,
+      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
       decoration: InputDecoration(
-        labelText: widget.label,
-        hintText: widget.hint,
+        hintText: widget.label,
+        hintStyle: const TextStyle(color: FoodColors.mute, fontWeight: FontWeight.w500),
+        helperText: widget.hint,
+        helperMaxLines: 2,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         prefixIcon: widget.icon == null
             ? null
-            : Icon(widget.icon, color: FoodColors.mute),
+            : Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Icon(widget.icon, color: FoodColors.espresso.o(0.75), size: 21),
+              ),
         suffixIcon: widget.isPassword
             ? IconButton(
                 tooltip: _hidden ? 'Show password' : 'Hide password',
                 icon: Icon(
                   _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                  color: FoodColors.mute,
+                  color: FoodColors.espresso.o(0.75),
+                  size: 21,
                 ),
                 onPressed: () => setState(() => _hidden = !_hidden),
               )
             : null,
         filled: true,
-        fillColor: Colors.white,
+        fillColor: FoodColors.cream,
         border: _border(FoodColors.line),
         enabledBorder: _border(FoodColors.line),
         focusedBorder: _border(FoodColors.brown, width: 1.6),

@@ -1,27 +1,22 @@
-# Food Atlas — Flutter Web (mobile)
-
-Phase 1: design system, onboarding, sign in / sign up (UI and validation),
-and the app shell with bottom navigation.
-
-Not connected yet (by design):
-- Firebase Authentication. Sign-in shows "not connected yet" until
-  `UnconnectedAuthService` is replaced with a Firebase implementation of `AuthService`.
-- Restaurant data from the FastAPI backend (Home, Explore, Map, Saved, Account).
-- Charminar and biryani photos (placeholders are used; see the TODO comments).
+# Food Atlas — Flutter Web (mobile-first)
 
 ## Run
-
 ```powershell
-flutter create --platforms=web .   # only if web/ is missing; keeps lib/ as is
 flutter pub get
-flutter run -d chrome --web-port 5000
+flutter run -d chrome --web-port 5000 --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
-To test on a phone-sized window in Chrome, open DevTools (F12), turn on the
-device toolbar, and pick a phone.
+## One-time setup: Google Maps
+The Map tab and the restaurant mini-map use the Google Maps JavaScript API.
+Open `web/index.html` and replace `YOUR_GOOGLE_MAPS_API_KEY` with your key
+(restrict it by HTTP referrer in Google Cloud: localhost:5000 and your Vercel domain).
 
-Responsive: on phones the app fills the screen. On wider windows it is centred
-at a phone-like width (430px) by `lib/core/layout/phone_frame.dart`, so no browser
-device emulation is needed.
+## Tabs and routes
+Bottom bar: Home · Explore · (+ Add) · Map · Account.
+Other routes: `/restaurant/<id>`, `/restaurant/<id>/reviews`, `/collections`, `/add-restaurant`, `/edit-profile`, `/settings`.
+`/` is an auth gate: signed-in users go straight to the app (session is kept on the device).
 
-Routes: `/` onboarding, `/sign-in`, `/sign-up`, `/home`.
+## Endpoints to confirm — `lib/core/config/api_endpoints.dart`
+- `GET/PUT /users/me`  → profile (falls back to Firebase + this device if the server says no)
+- `GET/POST /restaurants/{id}/reviews`  → reviews
+Add Restaurant submit/photo upload is still not connected (no POST route known).

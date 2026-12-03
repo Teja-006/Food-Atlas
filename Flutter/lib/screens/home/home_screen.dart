@@ -1,18 +1,31 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../core/app_services.dart';
 import '../../core/api/api_client.dart';
+import '../../core/app_services.dart';
 import '../../core/routes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/restaurant.dart';
+import '../../widgets/category_icons.dart';
 import '../../widgets/food_logo.dart';
+import '../../widgets/format.dart';
+import '../../widgets/notice_panel.dart';
 import '../../widgets/restaurant_tile.dart';
-import '../../widgets/signature_food_card.dart';
+import '../../widgets/screen_header.dart';
+import '../../widgets/signature_carousel.dart';
+import '../../widgets/soft_card.dart';
 import '../../widgets/state_views.dart';
-import '../explore/explore_screen.dart';
+import '../../widgets/user_avatar.dart';
+
+/// Switches the shell to the Explore tab, optionally pre-filling a search or category.
+typedef ExploreOpener = void Function({String query, String category});
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onOpenExplore, this.onOpenMap, this.onOpenProfile});
+
+  final ExploreOpener? onOpenExplore;
+  final VoidCallback? onOpenMap;
+  final VoidCallback? onOpenProfile;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -25,7 +38,25 @@ class _HomeData {
   final List<CategoryCount> categories;
 }
 
+class _Mood {
+  const _Mood(this.label, this.icon, this.query, this.colors);
+
+  final String label;
+  final IconData icon;
+
+  /// Search text sent to the existing restaurant search.
+  final String query;
+  final List<Color> colors;
+}
+
 class _HomeScreenState extends State<HomeScreen> {
+  static const _moods = [
+    _Mood('Quick Bites', Icons.ramen_dining_outlined, 'snacks', [Color(0xFFC98E4E), Color(0xFF7A4A22)]),
+    _Mood('Cafe Vibes', Icons.local_cafe_outlined, 'cafe', [Color(0xFFB9926A), Color(0xFF5C3A1E)]),
+    _Mood('Fine Dine', Icons.wine_bar_outlined, 'fine dining', [Color(0xFFA2693A), Color(0xFF3B2416)]),
+    _Mood('Late Night', Icons.nightlife_outlined, 'late night', [Color(0xFF8A5A3A), Color(0xFF2E1A10)]),
+  ];
+
   late Future<_HomeData> _future;
 
   @override
@@ -35,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<_HomeData> _load() async {
-    final page = await restaurantRepository.search(sort: 'rating', limit: 6);
+    final page = await restaurantRepository.search(sort: 'rating', limit: 12);
     final categories = await restaurantRepository
         .categories()
         .catchError((_) => <CategoryCount>[]);
@@ -49,30 +80,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String get _greeting {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
+    if (hour < 12) return 'Good Morning';
+    if (hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
   }
 
   void _openRestaurant(Restaurant r) {
     Navigator.of(context).pushNamed(AppRoutes.restaurantPath(r.id));
   }
 
-  void _openExplore() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(),
-          body: const ExploreScreen(),
-        ),
-      ),
-    );
-  }
+  void _openExploreTab() => widget.onOpenExplore?.call();
+
+  void _openExplore({String query = '', String category = ''}) =>
+      widget.onOpenExplore?.call(query: query, category: category);
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: RefreshIndicator(
+        color: FoodColors.brown,
         onRefresh: _refresh,
         child: FutureBuilder<_HomeData>(
           future: _future,
@@ -86,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
             if (snapshot.hasError) {
               final error = snapshot.error;
               return _scroll([
-                const SizedBox(height: 80),
+                const SizedBox(height: 60),
                 ErrorState(
                   message: error is ApiException
                       ? error.message
@@ -98,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
             final data = snapshot.data!;
             if (data.topRated.isEmpty) {
               return _scroll(const [
-                SizedBox(height: 60),
+                SizedBox(height: 40),
                 EmptyState(
                   icon: Icons.restaurant_menu,
                   title: 'No restaurants yet',
@@ -113,102 +139,263 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Header, greeting and search stay on screen in every state.
   Widget _scroll(List<Widget> children) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
       children: [
-        Row(
-          children: [
-            const FoodLogo(size: 26),
-            const Spacer(),
-            IconButton(
-              tooltip: 'Notifications',
-              onPressed: null,
-              icon: const Icon(Icons.notifications_none, color: FoodColors.espresso),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Text(_greeting, style: displayFont(size: 26, weight: FontWeight.w700)),
-        const SizedBox(height: 4),
-        const Text(
-          'Discover your next favourite meal in Hyderabad.',
-          style: TextStyle(color: FoodColors.mute, fontSize: 15),
-        ),
-        const SizedBox(height: 18),
-        InkWell(
-          onTap: _openExplore,
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: FoodColors.line),
-            ),
-            child: const Row(
+        StreamBuilder<User?>(
+          stream: FirebaseAuth.instance.userChanges(),
+          builder: (context, snapshot) {
+            final user = snapshot.data ?? FirebaseAuth.instance.currentUser;
+            final signedIn = user != null;
+            final first = signedIn ? displayNameOf(user).split(' ').first : '';
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.search, color: FoodColors.mute),
-                SizedBox(width: 10),
-                Text('Search restaurants, cuisines, areas',
-                    style: TextStyle(color: FoodColors.mute, fontSize: 15)),
+                Row(
+                  children: [
+                    const FoodWordmark(size: 30),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Notifications',
+                      onPressed: () => showFoodSnack(context, 'Notifications are coming soon.'),
+                      icon: const Icon(Icons.notifications_none, color: FoodColors.espresso),
+                    ),
+                    const SizedBox(width: 4),
+                    UserAvatar(user: user, radius: 17, onTap: widget.onOpenProfile),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        signedIn ? '$_greeting, $first' : _greeting,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: displayFont(size: 25, weight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.waving_hand_rounded, color: FoodColors.caramel, size: 22),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Discover your next\nfavourite meal in Hyderabad.',
+                  style: TextStyle(fontSize: 13.5, height: 1.4),
+                ),
               ],
-            ),
-          ),
+            );
+          },
         ),
+        const SizedBox(height: 16),
+        _SearchBar(onTap: _openExploreTab),
         ...children,
       ],
     );
   }
 
   List<Widget> _content(_HomeData data) {
-    final featured = data.topRated.first;
+    // Prefer places that have a photo for the rotating signature card.
+    final withPhoto = data.topRated.where((r) => r.heroImage != null).toList();
+    final pool = withPhoto.length >= 2 ? withPhoto : data.topRated;
+    final featured = pool.take(5).toList();
+    final featuredIds = featured.map((r) => r.id).toSet();
+    var others = data.topRated.where((r) => !featuredIds.contains(r.id)).toList();
+    if (others.isEmpty) others = data.topRated;
+    final topCategories = data.categories.take(3).toList();
+
     return [
-      const SizedBox(height: 22),
-      Text('Top rated', style: displayFont(size: 22, weight: FontWeight.w700)),
-      const SizedBox(height: 12),
-      Center(
-        child: SignatureFoodCard(
-          name: featured.name,
-          location: [featured.cuisine, featured.address]
-              .where((s) => s.isNotEmpty)
-              .join('  •  '),
-          rating: featured.rating,
-          imageUrl: featured.heroImage,
-          onTap: () => _openRestaurant(featured),
-        ),
-      ),
-      if (data.categories.isNotEmpty) ...[
-        const SizedBox(height: 22),
-        Text('Browse by cuisine', style: displayFont(size: 22, weight: FontWeight.w700)),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+      const SizedBox(height: 18),
+      SizedBox(
+        height: 84,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
           children: [
-            for (final c in data.categories.take(8))
-              ActionChip(
-                label: Text(c.name),
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: FoodColors.line),
-                onPressed: _openExplore,
+            _CategoryTile(
+              icon: Icons.grid_view_rounded,
+              label: 'All',
+              selected: true,
+              onTap: _openExploreTab,
+            ),
+            for (final c in topCategories)
+              _CategoryTile(
+                icon: categoryIcon(c.name),
+                label: c.name,
+                onTap: () => _openExplore(category: c.name),
               ),
+            _CategoryTile(
+              icon: Icons.more_horiz,
+              label: 'More',
+              onTap: _openExploreTab,
+            ),
           ],
         ),
-      ],
-      const SizedBox(height: 26),
-      Row(
-        children: [
-          Text('More to try', style: displayFont(size: 22, weight: FontWeight.w700)),
-          const Spacer(),
-          TextButton(onPressed: _openExplore, child: const Text('See all')),
-        ],
       ),
       const SizedBox(height: 8),
-      for (final r in data.topRated.skip(1).take(4)) ...[
+      SignatureCarousel(items: featured, onOpen: _openRestaurant),
+      const SizedBox(height: 22),
+      SectionHeader(title: 'Explore by Mood', actionLabel: 'See All', onAction: _openExploreTab),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          for (var i = 0; i < _moods.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(
+              child: _MoodTile(
+                mood: _moods[i],
+                onTap: () => _openExplore(query: _moods[i].query),
+              ),
+            ),
+          ],
+        ],
+      ),
+      const SizedBox(height: 24),
+      SectionHeader(
+        title: 'More to try',
+        actionLabel: 'Map',
+        onAction: widget.onOpenMap,
+      ),
+      const SizedBox(height: 8),
+      for (final r in others.take(4)) ...[
         RestaurantTile(restaurant: r, onTap: () => _openRestaurant(r)),
         const SizedBox(height: 12),
       ],
     ];
+  }
+}
+
+class _SearchBar extends StatelessWidget {
+  const _SearchBar({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftCard(
+      onTap: onTap,
+      radius: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: const Row(
+        children: [
+          Icon(Icons.search, color: FoodColors.espresso, size: 22),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Search restaurants, cuisines...',
+              style: TextStyle(color: FoodColors.mute, fontSize: 14.5),
+            ),
+          ),
+          Icon(Icons.tune, color: FoodColors.espresso, size: 21),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryTile extends StatelessWidget {
+  const _CategoryTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 12),
+        child: SizedBox(
+          width: 62,
+          child: Column(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: selected ? FoodColors.brown : FoodColors.cream,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: selected ? FoodColors.brown : FoodColors.line),
+                  boxShadow: selected ? FoodShadows.soft : null,
+                ),
+                child: Icon(
+                  icon,
+                  size: 24,
+                  color: selected ? Colors.white : FoodColors.espresso,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? FoodColors.brown : FoodColors.espresso,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoodTile extends StatelessWidget {
+  const _MoodTile({required this.mood, required this.onTap});
+
+  final _Mood mood;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AspectRatio(
+        aspectRatio: 0.82,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: mood.colors,
+            ),
+            boxShadow: FoodShadows.soft,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(mood.icon, color: Colors.white.o(0.9), size: 24),
+              Text(
+                mood.label,
+                maxLines: 2,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11.5,
+                  height: 1.15,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

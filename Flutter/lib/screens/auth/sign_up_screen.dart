@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_services.dart';
 import '../../core/routes.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/validators.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/food_logo.dart';
-import 'sign_in_screen.dart' show MessageBox, OrDivider, Spinner;
-import '../../core/app_services.dart';
+import '../../widgets/form_parts.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -25,6 +25,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   bool _busy = false;
   String? _message;
+  bool _messageIsError = true;
 
   @override
   void dispose() {
@@ -44,9 +45,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(AppRoutes.home);
     } on AuthException catch (e) {
-      if (mounted) setState(() => _message = e.message);
+      if (mounted) {
+        setState(() {
+          _message = e.message;
+          _messageIsError = true;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => _message = 'Something went wrong. Please try again.');
+      if (mounted) {
+        setState(() {
+          _message = 'Something went wrong. Please try again.';
+          _messageIsError = true;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -64,107 +75,131 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFFF3E0), FoodColors.ivory],
+            stops: [0, 0.45],
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Center(child: FoodLogo(size: 44)),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Create Account',
-                    textAlign: TextAlign.center,
-                    style: displayFont(size: 30, weight: FontWeight.w700),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 0, 0),
+                  child: IconButton(
+                    tooltip: 'Back',
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Join the Food Atlas community and start exploring.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: FoodColors.mute, fontSize: 15),
-                  ),
-                  const SizedBox(height: 28),
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        AppTextField(
-                          label: 'Full name',
-                          icon: Icons.person_outline,
-                          controller: _name,
-                          textInputAction: TextInputAction.next,
-                          validator: Validators.name,
-                        ),
-                        const SizedBox(height: 16),
-                        AppTextField(
-                          label: 'Email',
-                          icon: Icons.mail_outline,
-                          controller: _email,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          validator: Validators.email,
-                        ),
-                        const SizedBox(height: 16),
-                        AppTextField(
-                          label: 'Password',
-                          hint: 'At least 8 characters, letters and numbers',
-                          icon: Icons.lock_outline,
-                          controller: _password,
-                          isPassword: true,
-                          textInputAction: TextInputAction.done,
-                          validator: Validators.newPassword,
-                        ),
-                      ],
+                ),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Center(child: FoodLogo(size: 44)),
+                          const SizedBox(height: 24),
+                          Text(
+                            'Create Account',
+                            textAlign: TextAlign.center,
+                            style: displayFont(size: 31, weight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Join the Food Atlas community\nand start exploring.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 15, height: 1.45),
+                          ),
+                          const SizedBox(height: 24),
+                          Form(
+                            key: _formKey,
+                            child: Column(
+                              children: [
+                                AppTextField(
+                                  label: 'Full Name',
+                                  icon: Icons.person_outline,
+                                  controller: _name,
+                                  textInputAction: TextInputAction.next,
+                                  validator: Validators.name,
+                                ),
+                                const SizedBox(height: 14),
+                                AppTextField(
+                                  label: 'Email',
+                                  icon: Icons.mail_outline,
+                                  controller: _email,
+                                  keyboardType: TextInputType.emailAddress,
+                                  textInputAction: TextInputAction.next,
+                                  validator: Validators.email,
+                                ),
+                                const SizedBox(height: 14),
+                                AppTextField(
+                                  label: 'Password',
+                                  hint: 'At least 8 characters, with letters and numbers',
+                                  icon: Icons.lock_outline,
+                                  controller: _password,
+                                  isPassword: true,
+                                  textInputAction: TextInputAction.done,
+                                  validator: Validators.newPassword,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          if (_message != null) ...[
+                            MessageBox(text: _message!, isError: _messageIsError),
+                            const SizedBox(height: 12),
+                          ],
+                          FoodButton(
+                            label: 'Sign Up',
+                            icon: Icons.arrow_forward,
+                            busy: _busy,
+                            onPressed: _busy ? null : _submit,
+                          ),
+                          const SizedBox(height: 22),
+                          const OrDivider(),
+                          const SizedBox(height: 16),
+                          SocialButton(
+                            label: 'Continue with Google',
+                            leading: const GoogleMark(),
+                            onPressed: _busy ? null : () => _run(() => _auth.signInWithGoogle()),
+                          ),
+                          const SizedBox(height: 22),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text('Already have an account? '),
+                              GestureDetector(
+                                onTap: _busy
+                                    ? null
+                                    : () => Navigator.of(context)
+                                        .pushReplacementNamed(AppRoutes.signIn),
+                                child: const Text(
+                                  'Sign In',
+                                  style: TextStyle(
+                                    color: FoodColors.brown,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  if (_message != null) ...[
-                    MessageBox(text: _message!, isError: true),
-                    const SizedBox(height: 12),
-                  ],
-                  FilledButton(
-                    onPressed: _busy ? null : _submit,
-                    child: _busy ? const Spinner() : const Text('Sign Up  →'),
-                  ),
-                  const SizedBox(height: 24),
-                  const OrDivider(),
-                  const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () => _run(() => _auth.signInWithGoogle()),
-                    icon: const Icon(Icons.g_mobiledata, size: 30, color: FoodColors.brown),
-                    label: const Text('Continue with Google'),
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text('Already have an account? ', style: TextStyle(color: FoodColors.mute)),
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => Navigator.of(context).pushReplacementNamed(AppRoutes.signIn),
-                        child: const Text(
-                          'Sign In',
-                          style: TextStyle(color: FoodColors.brown, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

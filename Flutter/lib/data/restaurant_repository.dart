@@ -1,6 +1,5 @@
 import '../core/api/api_client.dart';
 import 'models/restaurant.dart';
-import 'models/submission.dart';
 
 class RestaurantRepository {
   RestaurantRepository(this._api);
@@ -59,17 +58,5 @@ class RestaurantRepository {
     } else {
       await _api.delete(path);
     }
-  }
-
-  /// Sends a restaurant for admin review (requires login).
-  Future<void> createSubmission(Map<String, dynamic> body) async {
-    await _api.post('/submissions', body: body);
-  }
-
-  /// The signed-in user's own submissions, any status.
-  Future<List<Submission>> mySubmissions() async {
-    final data = await _api.get('/submissions/mine');
-    final list = data is Map ? (data['items'] as List? ?? const []) : (data as List? ?? const []);
-    return list.map((e) => Submission.fromJson(e as Map<String, dynamic>)).toList();
   }
 }

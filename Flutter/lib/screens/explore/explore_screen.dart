@@ -7,11 +7,24 @@ import '../../core/app_services.dart';
 import '../../core/routes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/restaurant.dart';
+import '../../widgets/filter_pill.dart';
 import '../../widgets/restaurant_tile.dart';
+import '../../widgets/screen_header.dart';
 import '../../widgets/state_views.dart';
 
+/// Asks the Explore tab to show a search and/or category (sent from Home).
+class ExploreRequest {
+  const ExploreRequest({this.query = '', this.category = ''});
+
+  final String query;
+  final String category;
+}
+
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({super.key});
+  const ExploreScreen({super.key, this.requests});
+
+  /// The shell sets a new value here whenever Home wants Explore to filter.
+  final ValueNotifier<ExploreRequest?>? requests;
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -27,6 +40,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   String _query = '';
   String _category = '';
   String _sort = 'rating';
+  bool _topRatedOnly = false; // client-side filter: rating >= 4.0
   List<CategoryCount> _categories = const [];
 
   final List<Restaurant> _items = [];
@@ -39,12 +53,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
+    widget.requests?.addListener(_onRequest);
     _loadCategories();
+    _load(reset: true);
+  }
+
+  void _onRequest() {
+    final request = widget.requests?.value;
+    if (request == null) return;
+    _debounce?.cancel();
+    _searchController.text = request.query;
+    setState(() {
+      _query = request.query;
+      _category = request.category;
+    });
     _load(reset: true);
   }
 
   @override
   void dispose() {
+    widget.requests?.removeListener(_onRequest);
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -132,140 +160,147 @@ class _ExploreScreenState extends State<ExploreScreen> {
     Navigator.of(context).pushNamed(AppRoutes.restaurantPath(r.id));
   }
 
-  Widget _chip(String label, bool selected, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        showCheckmark: false,
-        selectedColor: FoodColors.brown,
-        backgroundColor: Colors.white,
-        side: const BorderSide(color: FoodColors.line),
-        labelStyle: TextStyle(
-          color: selected ? Colors.white : FoodColors.espresso,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final hasMore = _items.length < _total;
+    final shown = _topRatedOnly
+        ? _items.where((r) => r.rating >= 4.0).toList()
+        : List<Restaurant>.of(_items);
 
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const ScreenHeader(title: 'Explore', showBack: false),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Explore', style: displayFont(size: 30, weight: FontWeight.w700)),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _searchController,
-                  onChanged: _onSearchChanged,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: 'Search restaurants, cuisines, areas',
-                    prefixIcon: const Icon(Icons.search, color: FoodColors.mute),
-                    suffixIcon: _searchController.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear search',
-                            icon: const Icon(Icons.close, color: FoodColors.mute),
-                            onPressed: _clearSearch,
-                          ),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: const BorderSide(color: FoodColors.line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: const BorderSide(color: FoodColors.line),
-                    ),
-                  ),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+              decoration: InputDecoration(
+                hintText: 'Search restaurants, cuisines...',
+                hintStyle: const TextStyle(color: FoodColors.mute, fontWeight: FontWeight.w500),
+                prefixIcon: const Icon(Icons.search, color: FoodColors.espresso),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close, color: FoodColors.mute),
+                        onPressed: _clearSearch,
+                      ),
+                filled: true,
+                fillColor: FoodColors.cream,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: const BorderSide(color: FoodColors.line),
                 ),
-              ],
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: const BorderSide(color: FoodColors.line),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: const BorderSide(color: FoodColors.brown, width: 1.6),
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           SizedBox(
-            height: 40,
+            height: 38,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 20),
               children: [
-                _chip('All', _category.isEmpty, () => _selectCategory('')),
+                _gap(FilterPill(
+                  label: 'All',
+                  selected: _category.isEmpty,
+                  onTap: () => _selectCategory(''),
+                )),
                 for (final c in _categories)
-                  _chip(c.name, _category == c.name, () => _selectCategory(c.name)),
+                  _gap(FilterPill(
+                    label: c.name,
+                    selected: _category == c.name,
+                    onTap: () => _selectCategory(c.name),
+                  )),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 12, 6),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
             child: Row(
               children: [
-                Expanded(
-                  child: Text(
-                    _loading && _items.isEmpty ? 'Loading…' : '$_total restaurants',
-                    style: const TextStyle(color: FoodColors.mute, fontSize: 13),
-                  ),
-                ),
-                DropdownButton<String>(
-                  value: _sort,
-                  underline: const SizedBox.shrink(),
-                  borderRadius: BorderRadius.circular(14),
-                  items: [
+                PopupMenuButton<String>(
+                  tooltip: 'Sort',
+                  onSelected: _selectSort,
+                  itemBuilder: (context) => [
                     for (final e in _sortOptions.entries)
-                      DropdownMenuItem(
+                      PopupMenuItem<String>(
                         value: e.key,
                         child: Text(e.value, style: const TextStyle(fontWeight: FontWeight.w600)),
                       ),
                   ],
-                  onChanged: (v) {
-                    if (v != null) _selectSort(v);
-                  },
+                  child: IgnorePointer(
+                    child: FilterPill(
+                      label: _sortOptions[_sort] ?? 'Sort',
+                      icon: Icons.swap_vert,
+                      trailingIcon: Icons.expand_more,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilterPill(
+                  label: 'Rating ≥ 4.0',
+                  selected: _topRatedOnly,
+                  onTap: () => setState(() => _topRatedOnly = !_topRatedOnly),
+                ),
+                const Spacer(),
+                Text(
+                  _loading && _items.isEmpty ? 'Loading…' : '$_total places',
+                  style: const TextStyle(color: FoodColors.mute, fontSize: 12.5),
                 ),
               ],
             ),
           ),
-          Expanded(child: _body(hasMore)),
+          Expanded(child: _body(shown, hasMore)),
         ],
       ),
     );
   }
 
-  Widget _body(bool hasMore) {
+  Widget _gap(Widget child) => Padding(padding: const EdgeInsets.only(right: 8), child: child);
+
+  Widget _body(List<Restaurant> shown, bool hasMore) {
     if (_loading && _items.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_error != null && _items.isEmpty) {
       return ErrorState(message: _error!, onRetry: () => _load(reset: true));
     }
-    if (_items.isEmpty) {
-      return const EmptyState(
+    if (shown.isEmpty && !hasMore) {
+      return EmptyState(
         icon: Icons.search_off,
         title: 'No restaurants match',
-        message: 'Try another search, or pick a different category.',
+        message: _topRatedOnly
+            ? 'No places rated 4.0 or higher here. Turn off the rating filter to see more.'
+            : 'Try another search, or pick a different category.',
       );
     }
 
     return RefreshIndicator(
+      color: FoodColors.brown,
       onRefresh: () => _load(reset: true),
       child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        itemCount: _items.length + 1,
+        itemCount: shown.length + 1,
         separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (context, i) {
-          if (i < _items.length) {
-            final r = _items[i];
+          if (i < shown.length) {
+            final r = shown[i];
             return RestaurantTile(restaurant: r, onTap: () => _openRestaurant(r));
           }
           if (_error != null) {

@@ -2,7 +2,32 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 
-/// Food Atlas mark: a map pin with a fork-and-knife motif, plus wordmark.
+/// Map-pin mark with a fork-and-knife motif.
+class FoodPin extends StatelessWidget {
+  const FoodPin({super.key, this.size = 48});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(Icons.location_on, size: size, color: FoodColors.brown),
+          Positioned(
+            top: size * 0.17,
+            child: Icon(Icons.restaurant, size: size * 0.34, color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Stacked logo: pin, wordmark and an optional letter-spaced tagline.
 class FoodLogo extends StatelessWidget {
   const FoodLogo({super.key, this.size = 52, this.showTagline = false});
 
@@ -14,38 +39,40 @@ class FoodLogo extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          width: size,
-          height: size * 1.2,
-          child: Stack(
-            children: [
-              Align(
-                alignment: Alignment.topCenter,
-                child: Icon(Icons.location_on, size: size, color: FoodColors.brown),
-              ),
-              Positioned(
-                top: size * 0.2,
-                left: 0,
-                right: 0,
-                child: Icon(Icons.restaurant, size: size * 0.38, color: Colors.white),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text('Food Atlas', style: displayFont(size: size * 0.5, weight: FontWeight.w700)),
+        FoodPin(size: size),
+        const SizedBox(height: 2),
+        Text('Food Atlas', style: displayFont(size: size * 0.62, weight: FontWeight.w700)),
         if (showTagline) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           const Text(
             'DISCOVER  •  DINE  •  SHARE',
             style: TextStyle(
               fontSize: 10,
-              letterSpacing: 2.5,
-              color: FoodColors.mute,
+              letterSpacing: 3,
+              color: FoodColors.espresso,
               fontWeight: FontWeight.w600,
             ),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Horizontal logo for app bars: pin + "Food Atlas".
+class FoodWordmark extends StatelessWidget {
+  const FoodWordmark({super.key, this.size = 28});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FoodPin(size: size),
+        const SizedBox(width: 6),
+        Text('Food Atlas', style: displayFont(size: size * 0.72, weight: FontWeight.w700)),
       ],
     );
   }

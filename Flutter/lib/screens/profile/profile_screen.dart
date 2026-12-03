@@ -1,14 +1,16 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../core/api/api_client.dart';
 import '../../core/app_services.dart';
+import '../../core/routes.dart';
 import '../../core/theme/app_theme.dart';
-import '../../data/models/submission.dart';
-import '../../widgets/sign_in_required.dart';
-import '../saved/saved_screen.dart';
+import '../../widgets/notice_panel.dart';
+import '../../widgets/soft_card.dart';
+import '../../widgets/user_avatar.dart';
 
-/// Profile — matches the design: avatar, name, status pill, stats card, link list.
+/// Account tab. Name, email and the saved count come from Firebase and the
+/// saved-places API. Review and contribution counts have no backend source yet,
+/// so they show "–" instead of invented numbers.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -16,192 +18,145 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: StreamBuilder<User?>(
-        stream: FirebaseAuth.instance.authStateChanges(),
+        stream: FirebaseAuth.instance.userChanges(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              FirebaseAuth.instance.currentUser == null) {
             return const Center(child: CircularProgressIndicator());
           }
-          final user = snapshot.data;
-          if (user == null) {
-            return const SignInRequired(
-              icon: Icons.person_outline,
-              title: 'Your profile',
-              message: 'Sign in to see your saved places and contributions.',
-            );
-          }
-          return _ProfileBody(key: ValueKey(user.uid), user: user);
+          final user = snapshot.data ?? FirebaseAuth.instance.currentUser;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: 'Settings',
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => Navigator.of(context).pushNamed(AppRoutes.settings),
+                ),
+              ),
+              if (user == null)
+                _GuestCard()
+              else
+                _SignedIn(user: user),
+            ],
+          );
         },
       ),
     );
   }
 }
 
-class _Stats {
-  const _Stats(this.saved, this.added);
-
-  final int saved;
-  final int added;
+class _GuestCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const SizedBox(height: 40),
+        const Icon(Icons.person_outline, size: 48, color: FoodColors.caramel),
+        const SizedBox(height: 16),
+        Text('Your profile', style: displayFont(size: 24, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        const Text(
+          'Sign in to see your saved places and manage your account.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: FoodColors.mute, height: 1.5),
+        ),
+        const SizedBox(height: 22),
+        SizedBox(
+          width: 200,
+          child: FilledButton(
+            onPressed: () => Navigator.of(context).pushNamed(AppRoutes.signIn),
+            child: const Text('Sign in'),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _ProfileBody extends StatefulWidget {
-  const _ProfileBody({super.key, required this.user});
+class _SignedIn extends StatelessWidget {
+  const _SignedIn({required this.user});
 
   final User user;
 
   @override
-  State<_ProfileBody> createState() => _ProfileBodyState();
-}
-
-class _ProfileBodyState extends State<_ProfileBody> {
-  late Future<_Stats> _stats;
-
-  @override
-  void initState() {
-    super.initState();
-    _stats = _load();
-  }
-
-  Future<_Stats> _load() async {
-    final saved = await restaurantRepository.savedPlaces();
-    final added = await restaurantRepository.mySubmissions();
-    return _Stats(saved.length, added.length);
-  }
-
-  String get _name {
-    final name = widget.user.displayName;
-    if (name != null && name.trim().isNotEmpty) return name.trim();
-    return (widget.user.email ?? 'Food explorer').split('@').first;
-  }
-
-  String get _initial => _name.isEmpty ? '?' : _name[0].toUpperCase();
-
-  Future<void> _signOut() async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await authService.signOut();
-    } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('Could not sign out. Try again.')));
-    }
-  }
-
-  void _open(Widget page) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final verified = widget.user.emailVerified;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+    return Column(
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined, color: FoodColors.espresso),
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Settings are coming in the next update.')),
-            ),
-          ),
+        UserAvatar(user: user, radius: 44),
+        const SizedBox(height: 14),
+        Text(
+          displayNameOf(user),
+          textAlign: TextAlign.center,
+          style: displayFont(size: 25, weight: FontWeight.w700),
         ),
-        Center(
-          child: Container(
-            width: 96,
-            height: 96,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [FoodColors.caramel, FoodColors.brown],
-              ),
-            ),
-            child: Text(
-              _initial,
-              style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w600),
-            ),
+        if ((user.email ?? '').isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(user.email!, style: const TextStyle(color: FoodColors.mute, fontSize: 13)),
+        ],
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+          decoration: BoxDecoration(
+            color: FoodColors.sand,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: FoodColors.line),
+          ),
+          child: const Text(
+            'Food Explorer',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: FoodColors.brown),
           ),
         ),
         const SizedBox(height: 14),
-        Center(
-          child: Text(_name, style: displayFont(size: 24, weight: FontWeight.w700)),
-        ),
-        const SizedBox(height: 8),
-        Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: FoodColors.sand,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              verified ? 'Verified account' : 'Email not verified',
-              style: const TextStyle(color: FoodColors.brown, fontWeight: FontWeight.w700, fontSize: 13),
-            ),
-          ),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).pushNamed(AppRoutes.editProfile),
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          label: const Text('Edit profile'),
+          style: OutlinedButton.styleFrom(minimumSize: const Size(160, 44)),
         ),
         const SizedBox(height: 22),
-        FutureBuilder<_Stats>(
-          future: _stats,
-          builder: (context, snapshot) {
-            final loaded = snapshot.hasData;
-            return Container(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: FoodColors.line),
-              ),
-              child: Row(
-                children: [
-                  _Stat(value: loaded ? '${snapshot.data!.saved}' : '–', label: 'Saved'),
-                  const _StatDivider(),
-                  const _Stat(value: '–', label: 'Reviews'),
-                  const _StatDivider(),
-                  _Stat(value: loaded ? '${snapshot.data!.added}' : '–', label: 'Added'),
-                ],
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 18),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: FoodColors.line),
+        SoftCard(
+          color: FoodColors.sand.o(0.6),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: ListenableBuilder(
+            listenable: savedPlacesStore,
+            builder: (context, _) => Row(
+              children: [
+                _Stat(value: '${savedPlacesStore.count}', label: 'Saved'),
+                const _StatDivider(),
+                const _Stat(value: '–', label: 'Reviews'),
+                const _StatDivider(),
+                const _Stat(value: '–', label: 'Added'),
+              ],
+            ),
           ),
+        ),
+        const SizedBox(height: 16),
+        SoftCard(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
-              _LinkRow(
+              _MenuRow(
                 icon: Icons.bookmark_border,
                 label: 'My Collections',
-                onTap: () => _open(const _SavedPage()),
+                onTap: () => Navigator.of(context).pushNamed(AppRoutes.collections),
               ),
-              const Divider(height: 1, indent: 52, color: FoodColors.line),
-              _LinkRow(
-                icon: Icons.storefront_outlined,
+              const Divider(),
+              _MenuRow(
+                icon: Icons.add_business_outlined,
                 label: 'My Contributions',
-                onTap: () => _open(const MySubmissionsScreen()),
+                onTap: () => showFoodSnack(context, 'Contributions are coming soon.'),
               ),
-              const Divider(height: 1, indent: 52, color: FoodColors.line),
-              _LinkRow(
+              const Divider(),
+              _MenuRow(
                 icon: Icons.emoji_events_outlined,
                 label: 'Achievements',
-                onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Achievements are coming in the next update.')),
-                ),
+                onTap: () => showFoodSnack(context, 'Achievements are coming soon.'),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 22),
-        OutlinedButton.icon(
-          onPressed: _signOut,
-          icon: const Icon(Icons.logout, color: FoodColors.danger),
-          label: const Text('Sign out', style: TextStyle(color: FoodColors.danger)),
         ),
       ],
     );
@@ -219,9 +174,9 @@ class _Stat extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Text(value, style: displayFont(size: 22, weight: FontWeight.w700)),
+          Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(color: FoodColors.mute, fontSize: 12)),
+          Text(label, style: const TextStyle(color: FoodColors.mute, fontSize: 12.5)),
         ],
       ),
     );
@@ -233,12 +188,12 @@ class _StatDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(width: 1, height: 36, color: FoodColors.line);
+    return Container(width: 1, height: 34, color: FoodColors.line);
   }
 }
 
-class _LinkRow extends StatelessWidget {
-  const _LinkRow({required this.icon, required this.label, required this.onTap});
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -249,155 +204,17 @@ class _LinkRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         child: Row(
           children: [
-            Icon(icon, color: FoodColors.brown, size: 22),
+            Icon(icon, size: 22, color: FoodColors.espresso),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
             ),
-            const Icon(Icons.chevron_right, color: FoodColors.mute),
+            const Icon(Icons.chevron_right, color: FoodColors.espresso),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Saved places as a pushed page, with a back arrow.
-class _SavedPage extends StatelessWidget {
-  const _SavedPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('My Collections')),
-      body: const SavedScreen(),
-    );
-  }
-}
-
-/// Places the user suggested, with review status.
-class MySubmissionsScreen extends StatefulWidget {
-  const MySubmissionsScreen({super.key});
-
-  @override
-  State<MySubmissionsScreen> createState() => _MySubmissionsScreenState();
-}
-
-class _MySubmissionsScreenState extends State<MySubmissionsScreen> {
-  late Future<List<Submission>> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = restaurantRepository.mySubmissions();
-  }
-
-  void _reload() {
-    setState(() {
-      _future = restaurantRepository.mySubmissions();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('My Contributions')),
-      body: FutureBuilder<List<Submission>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            final error = snapshot.error;
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(error is ApiException ? error.message : 'Could not load your contributions.'),
-                  const SizedBox(height: 12),
-                  TextButton(onPressed: _reload, child: const Text('Try again')),
-                ],
-              ),
-            );
-          }
-          final items = snapshot.data ?? const [];
-          if (items.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'You have not suggested any restaurants yet.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: FoodColors.mute),
-                ),
-              ),
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(20),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, i) => _SubmissionCard(submission: items[i]),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _SubmissionCard extends StatelessWidget {
-  const _SubmissionCard({required this.submission});
-
-  final Submission submission;
-
-  @override
-  Widget build(BuildContext context) {
-    final (label, color) = switch (submission.status) {
-      'approved' => ('Approved', FoodColors.success),
-      'rejected' => ('Not approved', FoodColors.danger),
-      'withdrawn' => ('Withdrawn', FoodColors.mute),
-      _ => ('Waiting for review', FoodColors.caramel),
-    };
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: FoodColors.line),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(submission.name, style: displayFont(size: 18, weight: FontWeight.w700)),
-                if (submission.address.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(submission.address,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: FoodColors.mute, fontSize: 13)),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: color.withOpacity(0.35)),
-            ),
-            child: Text(label,
-                style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
-          ),
-        ],
       ),
     );
   }
