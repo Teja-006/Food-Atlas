@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/config/app_images.dart';
 import '../core/theme/app_theme.dart';
+import 'restaurant_image.dart' show optimizedImageUrl;
 
 /// Charminar for the first onboarding screen.
 ///
@@ -15,8 +17,8 @@ class CharminarArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      assetPath,
+    return Image.network(
+      optimizedImageUrl(AppImages.charminar, width: 900),
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,

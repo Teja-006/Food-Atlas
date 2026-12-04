@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../core/app_services.dart';
 import '../../core/routes.dart';
@@ -101,7 +102,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       illustration: const _HyderabadIllustration(),
                       title: 'Explore Hyderabad\nThrough Food.',
                       body: 'Find restaurants, hidden gems, and local favourites across the city.',
-                      topSlot: const FoodLogo(size: 46, showTagline: true),
                     ),
                     _OnboardingPage(
                       illustration: _TopSpotsIllustration(spots: _topSpots),
@@ -113,7 +113,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       illustration: _FoodMapIllustration(),
                       title: 'Make It\nYour Food Map.',
                       body:
-                          'Save places, add new spots, and share your food discoveries with your community.',
+                          'Find places on the map, add new spots, and share your food discoveries.',
                     ),
                   ],
                 ),
@@ -202,22 +202,51 @@ class _HyderabadIllustration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (rect) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0.62, 1],
-          colors: [Colors.white, Colors.transparent],
-        ).createShader(rect),
-        child: const CharminarArt(),
-      ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // The Charminar photo covers the whole top area, fading out towards the text.
+        ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (rect) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [0.62, 1],
+            colors: [Colors.white, Colors.transparent],
+          ).createShader(rect),
+          child: const CharminarArt(),
+        ),
+        // Light veil at the top so the logo and tagline stay readable over the sky.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 150,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    FoodColors.ivory.withOpacity(0.55),
+                    FoodColors.ivory.withOpacity(0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const Positioned(
+          top: 14,
+          left: 0,
+          right: 0,
+          child: Center(child: FoodLogo(size: 46, showTagline: true)),
+        ),
+      ],
     );
   }
 }
-
 class _TopSpotsIllustration extends StatelessWidget {
   const _TopSpotsIllustration({required this.spots});
 
@@ -279,7 +308,7 @@ class _FoodMapIllustration extends StatelessWidget {
                   border: Border.all(color: FoodColors.line),
                   boxShadow: FoodShadows.soft,
                 ),
-                child: const MapSketch(),
+                child: const _LiveMapPreview(),
               ),
             ),
             const Positioned(
@@ -287,7 +316,6 @@ class _FoodMapIllustration extends StatelessWidget {
               right: 62,
               child: FoodPin(size: 52),
             ),
-            const Positioned(top: 22, left: 0, child: _FloatingChip(icon: Icons.bookmark_border, label: 'Save\nPlaces')),
             const Positioned(
               top: 128,
               right: -8,
@@ -330,6 +358,31 @@ class _FloatingChip extends StatelessWidget {
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.2),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Hyderabad on a real Google Map, non-interactive, used as the map illustration.
+class _LiveMapPreview extends StatelessWidget {
+  const _LiveMapPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: GoogleMap(
+        initialCameraPosition: const CameraPosition(
+          target: LatLng(17.3616, 78.4747),
+          zoom: 12.5,
+        ),
+        zoomGesturesEnabled: false,
+        scrollGesturesEnabled: false,
+        rotateGesturesEnabled: false,
+        tiltGesturesEnabled: false,
+        zoomControlsEnabled: false,
+        myLocationButtonEnabled: false,
+        mapToolbarEnabled: false,
+        compassEnabled: false,
       ),
     );
   }

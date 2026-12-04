@@ -15,7 +15,6 @@ collection never contains unapproved data, so no public query needs a status fil
 No FastAPI/pymongo imports here, so the rules can be tested without a database.
 """
 from datetime import datetime, timedelta, timezone
-from pydoc import doc
 
 PENDING, APPROVED, REJECTED, WITHDRAWN = "pending", "approved", "rejected", "withdrawn"
 STATUSES = (PENDING, APPROVED, REJECTED, WITHDRAWN)
@@ -112,7 +111,11 @@ def public_doc(sub: dict) -> dict:
     no submitter identity, no review notes."""
     t = utcnow()
     doc = dict(sub["data"])
-    doc["images"] = list(doc.get("images") or [])
+    # Keep every uploaded photo. `image` is the older single-photo field, merged in if present.
+    photos = [u for u in (doc.get("images") or []) if isinstance(u, str) and u]
+    if doc.get("image") and str(doc["image"]) not in photos:
+        photos.append(str(doc["image"]))
+    doc["images"] = photos[:5]
     doc.update(rating=0, review_count=0, created_at=t, updated_at=t, submission_id=str(sub["_id"]))
     return doc
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -14,8 +16,9 @@ import '../../widgets/restaurant_tile.dart';
 import '../../widgets/screen_header.dart';
 import '../../widgets/state_views.dart';
 
-/// Map tab: restaurants on a Google Map using their coordinates from the API.
-/// Requires the Google Maps JavaScript API key in `web/index.html`.
+/// Map tab. Shows only the restaurants inside a 2 km circle around the middle of the map.
+/// Moving or zooming the map loads the places in the new circle, so the app never downloads
+/// the whole city at once.
 class NearbyScreen extends StatefulWidget {
   const NearbyScreen({super.key});
 
@@ -24,117 +27,90 @@ class NearbyScreen extends StatefulWidget {
 }
 
 class _NearbyScreenState extends State<NearbyScreen> {
-  static const _pageSize = 20;
-  static const _maxPages = 3;
+  static const _radiusKm = 2.0;
+  static const _limit = 50;
 
   GoogleMapController? _controller;
+  Timer? _debounce;
+  LatLng _center = hyderabad;
 
-  List<Restaurant> _all = const [];
-  List<CategoryCount> _categories = const [];
   String _category = '';
+  List<CategoryCount> _categories = const [];
+  List<Restaurant> _items = const [];
+  int _total = 0;
   String? _selectedId;
   bool _loading = true;
   String? _error;
+  int _requestId = 0;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _loadCategories();
+    _fetch();
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller?.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _loadCategories() async {
+    try {
+      final list = await restaurantRepository.categories();
+      if (mounted) setState(() => _categories = list);
+    } catch (_) {
+      // The filter row still offers "All".
+    }
+  }
+
+  Future<void> _fetch() async {
+    final requestId = ++_requestId;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final items = <Restaurant>[];
-      var total = 0;
-      for (var page = 0; page < _maxPages; page++) {
-        final result = await restaurantRepository.search(
-          sort: 'rating',
-          skip: items.length,
-          limit: _pageSize,
-        );
-        items.addAll(result.items);
-        total = result.total;
-        if (result.items.isEmpty || items.length >= total) break;
-      }
-      List<CategoryCount> categories = const [];
-      try {
-        categories = await restaurantRepository.categories();
-      } catch (_) {}
-      if (!mounted) return;
+      final page = await restaurantRepository.search(
+        category: _category,
+        sort: 'rating',
+        lat: _center.latitude,
+        lng: _center.longitude,
+        radiusKm: _radiusKm,
+        limit: _limit,
+      );
+      if (!mounted || requestId != _requestId) return;
       setState(() {
-        _all = items.where((r) => r.lat != 0 || r.lng != 0).toList();
-        _categories = categories;
-        _selectedId = _all.isEmpty ? null : _all.first.id;
+        _items = page.items.where((r) => r.lat != 0 || r.lng != 0).toList();
+        _total = page.total;
         _loading = false;
+        if (_items.every((r) => r.id != _selectedId)) _selectedId = null;
       });
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.message;
-        _loading = false;
-      });
+      if (mounted && requestId == _requestId) {
+        setState(() {
+          _error = e.message;
+          _loading = false;
+        });
+      }
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _error = 'Could not load the map. Please try again.';
-        _loading = false;
-      });
+      if (mounted && requestId == _requestId) {
+        setState(() {
+          _error = 'Could not load the map. Please try again.';
+          _loading = false;
+        });
+      }
     }
   }
 
-  List<Restaurant> get _visible =>
-      _category.isEmpty ? _all : _all.where((r) => r.category == _category).toList();
-
-  Restaurant? get _selected {
-    for (final r in _visible) {
-      if (r.id == _selectedId) return r;
-    }
-    return _visible.isEmpty ? null : _visible.first;
-  }
-
-  Future<void> _recenter() async {
-    final c = _controller;
-    if (c == null) return;
-    final items = _visible;
-    try {
-      if (items.isEmpty) {
-        await c.animateCamera(CameraUpdate.newLatLngZoom(hyderabad, 11.5));
-        return;
-      }
-      var minLat = items.first.lat, maxLat = items.first.lat;
-      var minLng = items.first.lng, maxLng = items.first.lng;
-      for (final r in items) {
-        if (r.lat < minLat) minLat = r.lat;
-        if (r.lat > maxLat) maxLat = r.lat;
-        if (r.lng < minLng) minLng = r.lng;
-        if (r.lng > maxLng) maxLng = r.lng;
-      }
-      if ((maxLat - minLat).abs() < 1e-5 && (maxLng - minLng).abs() < 1e-5) {
-        await c.animateCamera(CameraUpdate.newLatLngZoom(LatLng(minLat, minLng), 15));
-        return;
-      }
-      await c.animateCamera(
-        CameraUpdate.newLatLngBounds(
-          LatLngBounds(
-            southwest: LatLng(minLat, minLng),
-            northeast: LatLng(maxLat, maxLng),
-          ),
-          60,
-        ),
-      );
-    } catch (_) {
-      // The map may not be laid out yet; the user can tap the recenter button.
-    }
+  /// Runs after the user stops moving or zooming the map.
+  void _onCameraIdle() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) _fetch();
+    });
   }
 
   void _selectCategory(String name) {
@@ -142,12 +118,35 @@ class _NearbyScreenState extends State<NearbyScreen> {
       _category = name;
       _selectedId = null;
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _recenter());
+    _fetch();
   }
 
-  Set<Marker> _markers(List<Restaurant> items, String? selectedId) {
+  Future<void> _recenter() async {
+    await _controller?.animateCamera(CameraUpdate.newLatLngZoom(hyderabad, 14));
+  }
+
+  Restaurant? get _selected {
+    if (_items.isEmpty) return null;
+    for (final r in _items) {
+      if (r.id == _selectedId) return r;
+    }
+    return _items.first;
+  }
+
+  Set<Circle> get _circles => {
+        Circle(
+          circleId: const CircleId('two-km'),
+          center: _center,
+          radius: _radiusKm * 1000,
+          fillColor: FoodColors.brown.o(0.08),
+          strokeColor: FoodColors.brown.o(0.55),
+          strokeWidth: 2,
+        ),
+      };
+
+  Set<Marker> _markers(String? selectedId) {
     return {
-      for (final r in items)
+      for (final r in _items)
         Marker(
           markerId: MarkerId(r.id),
           position: LatLng(r.lat, r.lng),
@@ -194,7 +193,20 @@ class _NearbyScreenState extends State<NearbyScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _loading && _items.isEmpty
+                    ? 'Finding places…'
+                    : '$_total place${_total == 1 ? '' : 's'} within 2 km of the map centre',
+                style: const TextStyle(color: FoodColors.mute, fontSize: 13),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           Expanded(child: _body()),
         ],
       ),
@@ -202,10 +214,10 @@ class _NearbyScreenState extends State<NearbyScreen> {
   }
 
   Widget _body() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) return ErrorState(message: _error!, onRetry: _load);
+    if (_error != null && _items.isEmpty) {
+      return ErrorState(message: _error!, onRetry: _fetch);
+    }
 
-    final items = _visible;
     final selected = _selected;
 
     return Padding(
@@ -215,18 +227,18 @@ class _NearbyScreenState extends State<NearbyScreen> {
         child: Stack(
           children: [
             GoogleMap(
-              initialCameraPosition: const CameraPosition(target: hyderabad, zoom: 11.5),
+              initialCameraPosition: const CameraPosition(target: hyderabad, zoom: 14),
               style: foodMapStyle,
-              markers: _markers(items, selected?.id),
-              onMapCreated: (c) {
-                _controller = c;
-                WidgetsBinding.instance.addPostFrameCallback((_) => _recenter());
-              },
+              markers: _markers(selected?.id),
+              circles: _circles,
+              onMapCreated: (c) => _controller = c,
+              onCameraMove: (position) => _center = position.target,
+              onCameraIdle: _onCameraIdle,
               zoomControlsEnabled: true,
               mapToolbarEnabled: false,
               myLocationButtonEnabled: false,
               compassEnabled: false,
-              minMaxZoomPreference: const MinMaxZoomPreference(3, 19),
+              minMaxZoomPreference: const MinMaxZoomPreference(11, 18),
             ),
             Positioned(
               right: 14,
@@ -236,13 +248,23 @@ class _NearbyScreenState extends State<NearbyScreen> {
                 shape: const CircleBorder(),
                 elevation: 3,
                 child: IconButton(
-                  tooltip: 'Show all places',
+                  tooltip: 'Back to Charminar',
                   icon: const Icon(Icons.my_location, color: FoodColors.brown),
                   onPressed: _recenter,
                 ),
               ),
             ),
-            if (items.isEmpty)
+            if (_loading && _items.isNotEmpty)
+              const Positioned(
+                top: 12,
+                right: 12,
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                ),
+              ),
+            if (!_loading && _items.isEmpty)
               Positioned(
                 left: 24,
                 right: 24,
@@ -255,7 +277,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
                     boxShadow: FoodShadows.soft,
                   ),
                   child: const Text(
-                    'No places with a map location here yet.',
+                    'No places within 2 km of this spot. Move the map to explore.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),

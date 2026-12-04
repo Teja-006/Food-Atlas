@@ -5,9 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .db import ensure_indexes
-from .routers import admin_submissions, auth, restaurants, saved_places, submissions
+from .routers import admin_submissions, auth, profile, restaurants, saved_places, submissions, uploads
 
-from .routers import admin_submissions, auth, profile, restaurants, saved_places, submissions
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -30,7 +29,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type", "Authorization"],
 )
 
@@ -54,10 +53,10 @@ app.include_router(restaurants.router)
 app.include_router(restaurants.stats_router)
 app.include_router(saved_places.router)
 app.include_router(submissions.router)
-app.include_router(admin_submissions.router)
-app.include_router(submissions.router)
+app.include_router(uploads.router)
 app.include_router(profile.router)
 app.include_router(admin_submissions.router)
+
 
 @app.get("/api/health")
 def health():

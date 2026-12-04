@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     mongo_uri: str
     mongo_db: str = "FoodAtlas"
     firebase_project_id: str
-    cors_origins: str = "http://localhost:5173,https://food-atlas-nine.vercel.app"
+    cors_origins: str = "http://localhost:5173"
 
     # --- Admin review (SecureAccess) -------------------------------------------------
     # PUBLIC half of the key pair SecureAccess signs admin tokens with. Safe to store in
@@ -24,9 +24,23 @@ class Settings(BaseSettings):
     max_pending_per_user: int = 5
     max_submissions_per_day: int = 10
 
+    # --- Photo storage (Cloudinary). The API secret never leaves the server. -----------
+    cloudinary_cloud_name: str = ""
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: str = ""
+    cloudinary_folder: str = "food-atlas/submissions"
+    max_uploads_per_day: int = 50  # photos per user per day
+
+    @property
+    def cloudinary_url_prefix(self) -> str:
+        """Only photos hosted under this prefix can be attached to a submission."""
+        if not self.cloudinary_cloud_name:
+            return ""
+        return f"https://res.cloudinary.com/{self.cloudinary_cloud_name}/"
+
     @property
     def origins(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",")]
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
     def is_production(self) -> bool:

@@ -8,6 +8,7 @@ db = client[_settings.mongo_db]
 
 restaurants = db["restaurants"]  # PUBLIC, approved restaurants only
 users = db["users"]
+upload_counts = db["upload_counts"]  # photos uploaded per user per day (rate limit)
 submissions = db["restaurant_submissions"]  # pending / approved / rejected / withdrawn + decision records
 
 
