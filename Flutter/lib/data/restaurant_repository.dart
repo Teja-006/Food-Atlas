@@ -7,6 +7,9 @@ class RestaurantRepository {
 
   final ApiClient _api;
 
+  /// Cached cuisine list, so every screen shares one request.
+  Future<List<CategoryCount>>? _categoriesCache;
+
   Future<RestaurantPage> search({
     String? query,
     String? category,
@@ -37,7 +40,26 @@ class RestaurantRepository {
     return RestaurantPage(items: items, total: (data['total'] as num? ?? 0).toInt());
   }
 
-  Future<List<CategoryCount>> categories() async {
+  /// Cuisine list. Requested once and reused by every screen.
+  Future<List<CategoryCount>> categories() {
+    final cached = _categoriesCache;
+    if (cached != null) return cached;
+
+    final future = _fetchCategories();
+    _categoriesCache = future;
+    // If the request fails, forget the cache so the next call tries again.
+    future.then((_) {}, onError: (_) {
+      _categoriesCache = null;
+    });
+    return future;
+  }
+
+  /// Call after a new cuisine has been approved, so the list is fetched again.
+  void refreshCategories() {
+    _categoriesCache = null;
+  }
+
+  Future<List<CategoryCount>> _fetchCategories() async {
     final data = await _api.get('/restaurants/categories') as List? ?? const [];
     return data
         .map((e) => CategoryCount.fromJson(e as Map<String, dynamic>))

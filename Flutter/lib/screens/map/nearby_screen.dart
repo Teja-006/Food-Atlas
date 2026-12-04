@@ -1,6 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../core/api/api_client.dart';
@@ -12,13 +11,12 @@ import '../../widgets/filter_pill.dart';
 import '../../widgets/format.dart';
 import '../../widgets/map_pin.dart';
 import '../../widgets/restaurant_image.dart';
-import '../../widgets/restaurant_tile.dart';
 import '../../widgets/screen_header.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/restaurant_tile.dart';
 
-/// Map tab. Shows only the restaurants inside a 2 km circle around the middle of the map.
-/// Moving or zooming the map loads the places in the new circle, so the app never downloads
-/// the whole city at once.
+/// Map tab. A 2 km circle is drawn around your location, and only the restaurants inside
+/// it are loaded. If location is unavailable, the circle is drawn around central Hyderabad.
 class NearbyScreen extends StatefulWidget {
   const NearbyScreen({super.key});
 
@@ -31,8 +29,8 @@ class _NearbyScreenState extends State<NearbyScreen> {
   static const _limit = 50;
 
   GoogleMapController? _controller;
-  Timer? _debounce;
-  LatLng _center = hyderabad;
+  LatLng _origin = hyderabad;
+  bool _usingFallback = true;
 
   String _category = '';
   List<CategoryCount> _categories = const [];
@@ -47,12 +45,11 @@ class _NearbyScreenState extends State<NearbyScreen> {
   void initState() {
     super.initState();
     _loadCategories();
-    _fetch();
+    _locate();
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
     _controller?.dispose();
     super.dispose();
   }
@@ -66,6 +63,58 @@ class _NearbyScreenState extends State<NearbyScreen> {
     }
   }
 
+  /// Finds the user's position. Falls back to central Hyderabad if it can't.
+  Future<void> _locate() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _useFallback();
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _origin = LatLng(position.latitude, position.longitude);
+        _usingFallback = false;
+      });
+    } catch (_) {
+      _useFallback();
+      return;
+    }
+    await _recenter(animate: true);
+    _fetch();
+  }
+
+  void _useFallback() {
+    if (!mounted) return;
+    setState(() {
+      _origin = hyderabad;
+      _usingFallback = true;
+    });
+    _recenter(animate: true);
+    _fetch();
+  }
+
+  Future<void> _recenter({required bool animate}) async {
+    final c = _controller;
+    if (c == null) return;
+    final update = CameraUpdate.newLatLngZoom(_origin, 14.5);
+    if (animate) {
+      await c.animateCamera(update);
+    } else {
+      await c.moveCamera(update);
+    }
+  }
+
   Future<void> _fetch() async {
     final requestId = ++_requestId;
     setState(() {
@@ -76,8 +125,8 @@ class _NearbyScreenState extends State<NearbyScreen> {
       final page = await restaurantRepository.search(
         category: _category,
         sort: 'rating',
-        lat: _center.latitude,
-        lng: _center.longitude,
+        lat: _origin.latitude,
+        lng: _origin.longitude,
         radiusKm: _radiusKm,
         limit: _limit,
       );
@@ -105,24 +154,12 @@ class _NearbyScreenState extends State<NearbyScreen> {
     }
   }
 
-  /// Runs after the user stops moving or zooming the map.
-  void _onCameraIdle() {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () {
-      if (mounted) _fetch();
-    });
-  }
-
   void _selectCategory(String name) {
     setState(() {
       _category = name;
       _selectedId = null;
     });
     _fetch();
-  }
-
-  Future<void> _recenter() async {
-    await _controller?.animateCamera(CameraUpdate.newLatLngZoom(hyderabad, 14));
   }
 
   Restaurant? get _selected {
@@ -136,7 +173,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
   Set<Circle> get _circles => {
         Circle(
           circleId: const CircleId('two-km'),
-          center: _center,
+          center: _origin,
           radius: _radiusKm * 1000,
           fillColor: FoodColors.brown.o(0.08),
           strokeColor: FoodColors.brown.o(0.55),
@@ -159,6 +196,12 @@ class _NearbyScreenState extends State<NearbyScreen> {
           },
         ),
     };
+  }
+
+  String get _countText {
+    if (_loading && _items.isEmpty) return 'Finding places…';
+    final where = _usingFallback ? 'central Hyderabad' : 'you';
+    return '$_total place${_total == 1 ? '' : 's'} within 2 km of $where';
   }
 
   @override
@@ -199,9 +242,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                _loading && _items.isEmpty
-                    ? 'Finding places…'
-                    : '$_total place${_total == 1 ? '' : 's'} within 2 km of the map centre',
+                _countText,
                 style: const TextStyle(color: FoodColors.mute, fontSize: 13),
               ),
             ),
@@ -227,13 +268,14 @@ class _NearbyScreenState extends State<NearbyScreen> {
         child: Stack(
           children: [
             GoogleMap(
-              initialCameraPosition: const CameraPosition(target: hyderabad, zoom: 14),
+              initialCameraPosition: CameraPosition(target: _origin, zoom: 14.5),
               style: foodMapStyle,
               markers: _markers(selected?.id),
               circles: _circles,
-              onMapCreated: (c) => _controller = c,
-              onCameraMove: (position) => _center = position.target,
-              onCameraIdle: _onCameraIdle,
+              onMapCreated: (c) {
+                _controller = c;
+                _recenter(animate: false);
+              },
               zoomControlsEnabled: true,
               mapToolbarEnabled: false,
               myLocationButtonEnabled: false,
@@ -248,9 +290,9 @@ class _NearbyScreenState extends State<NearbyScreen> {
                 shape: const CircleBorder(),
                 elevation: 3,
                 child: IconButton(
-                  tooltip: 'Back to Charminar',
+                  tooltip: _usingFallback ? 'Back to central Hyderabad' : 'Back to my location',
                   icon: const Icon(Icons.my_location, color: FoodColors.brown),
-                  onPressed: _recenter,
+                  onPressed: () => _recenter(animate: true),
                 ),
               ),
             ),
@@ -277,7 +319,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
                     boxShadow: FoodShadows.soft,
                   ),
                   child: const Text(
-                    'No places within 2 km of this spot. Move the map to explore.',
+                    'No places within 2 km yet. Add one with the + button.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
