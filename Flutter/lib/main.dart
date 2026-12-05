@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import 'core/app_services.dart';
 import 'core/app_settings.dart';
-import 'core/layout/phone_frame.dart';
 import 'core/routes.dart';
 import 'core/theme/app_theme.dart';
 import 'firebase_options.dart';
@@ -40,7 +39,7 @@ class FoodAtlasApp extends StatelessWidget {
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(appSettings.textScale),
           ),
-          child: PhoneFrame(child: child ?? const SizedBox.shrink()),
+          child: child ?? const SizedBox.shrink(),
         ),
       ),
     );
