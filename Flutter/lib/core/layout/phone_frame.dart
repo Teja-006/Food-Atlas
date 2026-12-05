@@ -21,12 +21,12 @@ class PhoneFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Phones: use the complete available browser viewport.
-        if (constraints.maxWidth <= maxWidth) {
+        // Phones: no frame, no margins, full viewport.
+        if (constraints.maxWidth <= 600) {
           return SizedBox.expand(child: child);
         }
 
-        // Desktop: retain the centred phone preview.
+        // Desktop: centred phone preview.
         final floating = constraints.maxHeight >= 760;
         final width = maxWidth;
         final height = floating

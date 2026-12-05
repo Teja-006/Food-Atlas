@@ -2,7 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-
+import 'core/layout/phone_frame.dart';
 import 'core/app_services.dart';
 import 'core/app_settings.dart';
 import 'core/routes.dart';
@@ -39,7 +39,9 @@ class FoodAtlasApp extends StatelessWidget {
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(appSettings.textScale),
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: PhoneFrame(
+  child: child ?? const SizedBox.shrink(),
+),
         ),
       ),
     );
