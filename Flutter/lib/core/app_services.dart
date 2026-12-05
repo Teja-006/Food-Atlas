@@ -1,6 +1,7 @@
 import '../data/profile_repository.dart';
 import '../data/restaurant_repository.dart';
 import '../data/review_repository.dart';
+import '../data/submission_repository.dart';
 import 'api/api_client.dart';
 import 'app_settings.dart';
 import 'profile_store.dart';
@@ -12,6 +13,7 @@ import 'services/upload_service.dart';
 final ApiClient apiClient = ApiClient();
 final RestaurantRepository restaurantRepository = RestaurantRepository(apiClient);
 final ReviewRepository reviewRepository = ReviewRepository(apiClient);
+final SubmissionRepository submissionRepository = SubmissionRepository(apiClient);
 final ProfileRepository profileRepository = ProfileRepository(apiClient);
 final AuthService authService = FirebaseAuthService();
 final UploadService uploadService = UploadService();

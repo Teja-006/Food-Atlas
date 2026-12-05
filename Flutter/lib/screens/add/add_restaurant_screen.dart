@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -5,37 +7,37 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/app_services.dart';
+import '../../core/routes.dart';
 import '../../core/theme/app_theme.dart';
-import '../../widgets/map_pin.dart';
+import '../../core/validators.dart';
+import '../../widgets/app_text_field.dart';
+import '../../widgets/dashed_box.dart';
+import '../../widgets/filter_pill.dart';
+import '../../widgets/form_parts.dart';
+import '../../widgets/notice_panel.dart';
+import '../../widgets/screen_header.dart';
 import '../../widgets/sign_in_required.dart';
+import '../../widgets/soft_card.dart';
+import '../../widgets/verify_email_notice.dart';
+import 'location_picker_screen.dart';
 
-/// Cuisines every user can pick, even on an empty database.
-const _baseCuisines = [
-  'Indian', 'Biryani', 'Chinese', 'Italian', 'Continental', 'Mediterranean', 'Japanese',
-  'Thai', 'Mexican', 'Arabic', 'Fast Food', 'Street Food', 'Cafe', 'Desserts', 'Bakery',
-  'Healthy',
-];
+/// A photo chosen on this device. It is uploaded when the form is submitted.
+class _Photo {
+  _Photo(this.file, this.bytes);
 
-const _requestOption = 'Request a new cuisine';
+  final XFile file;
+  final Uint8List bytes;
+  String? url; // set once uploaded, so a retry does not upload it again
+}
 
-/// "Add a Restaurant": photos, name, cuisine, address, a pin placed on the map, submit.
+/// Add a Restaurant: photos are uploaded to the backend, then the place is sent
+/// to `POST /api/submissions` and waits for review before it goes live.
 class AddRestaurantScreen extends StatelessWidget {
   const AddRestaurantScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: FoodColors.ivory,
-      appBar: AppBar(
-        backgroundColor: FoodColors.ivory,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back, color: FoodColors.espresso),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-      ),
       body: SafeArea(
         child: StreamBuilder<User?>(
           stream: FirebaseAuth.instance.authStateChanges(),
@@ -44,10 +46,17 @@ class AddRestaurantScreen extends StatelessWidget {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.data == null) {
-              return const SignInRequired(
-                icon: Icons.add_location_alt_outlined,
-                title: 'Add a restaurant',
-                message: 'Sign in to suggest a restaurant. An admin reviews every suggestion.',
+              return const Column(
+                children: [
+                  ScreenHeader(title: 'Add a Restaurant'),
+                  Expanded(
+                    child: SignInRequired(
+                      icon: Icons.add_business_outlined,
+                      title: 'Add a restaurant',
+                      message: 'Sign in to share a place with the Food Atlas community.',
+                    ),
+                  ),
+                ],
               );
             }
             return const _AddForm();
@@ -67,411 +76,523 @@ class _AddForm extends StatefulWidget {
 
 class _AddFormState extends State<_AddForm> {
   static const _maxPhotos = 5;
-
   final _formKey = GlobalKey<FormState>();
+  final _picker = ImagePicker();
   final _name = TextEditingController();
-  final _requestedCuisine = TextEditingController();
+  final _cuisine = TextEditingController();
+  final _description = TextEditingController();
   final _address = TextEditingController();
   final _phone = TextEditingController();
   final _hours = TextEditingController();
-  final _description = TextEditingController();
+  final _email = TextEditingController();
+  final _zomato = TextEditingController();
+  final _swiggy = TextEditingController();
 
-  /// Built-in cuisines plus any already in the database. Filled in by [_loadCuisines].
-  List<String> _cuisineNames = List.of(_baseCuisines);
+  String _category = 'Other';
+  LatLng? _location;
+  final List<_Photo> _photos = [];
+  _Photo? _menu;
+  List<String> _categories = const ['Other'];
 
-  String? _cuisine;
-  final List<XFile> _photos = [];
-
-  // The map pin. It starts in central Hyderabad and must be moved by the user.
-  LatLng _pin = hyderabad;
-  bool _pinned = false;
-
-  bool _submitting = false;
-  String _progress = '';
+  bool _busy = false;
+  String? _status;
+  String? _error;
+  bool _needsVerify = false;
+  String? _sentMessage;
 
   @override
   void initState() {
     super.initState();
-    _loadCuisines();
+    _needsVerify = !(FirebaseAuth.instance.currentUser?.emailVerified ?? false);
+    _loadCategories();
   }
 
   @override
   void dispose() {
-    for (final c in [_name, _requestedCuisine, _address, _phone, _hours, _description]) {
+    for (final c in [_name, _cuisine, _description, _address, _phone, _hours, _email, _zomato, _swiggy]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  /// Adds cuisines from the database to the list, without duplicates.
-  Future<void> _loadCuisines() async {
+  Future<void> _loadCategories() async {
     try {
       final list = await restaurantRepository.categories();
-      final names = <String>{..._baseCuisines, ...list.map((c) => c.name)}.toList();
-      if (mounted) setState(() => _cuisineNames = names);
-    } catch (_) {
-      // The built-in list still works if the request fails.
-    }
-  }
-
-  void _snack(String text, {SnackBarAction? action}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), action: action),
-    );
-  }
-
-  bool get _requesting => _cuisine == _requestOption;
-
-  /// The cuisine that will be sent. A requested name that already exists keeps the
-  /// existing spelling, so "biryani" and "Biryani" don't become two cuisines.
-  String get _cuisineValue {
-    if (_requesting) {
-      final typed = _requestedCuisine.text.trim();
-      for (final name in _cuisineNames) {
-        if (name.toLowerCase() == typed.toLowerCase()) return name;
-      }
-      return typed;
-    }
-    return _cuisine ?? '';
+      final names = list.map((c) => c.name).toList();
+      if (!names.contains('Other')) names.add('Other');
+      if (mounted) setState(() => _categories = names);
+    } catch (_) {}
   }
 
   Future<void> _pickPhotos() async {
-    final remaining = _maxPhotos - _photos.length;
-    if (remaining <= 0) {
-      _snack('You can add up to $_maxPhotos photos.');
+    final room = _maxPhotos - _photos.length;
+    if (room <= 0) {
+      showFoodSnack(context, 'You can add up to $_maxPhotos photos.');
       return;
     }
-    try {
-      final picked = await ImagePicker().pickMultiImage(limit: remaining);
-      if (picked.isEmpty || !mounted) return;
-      setState(() => _photos.addAll(picked.take(remaining)));
-    } catch (_) {
-      _snack('Could not open the photo picker. Try again.');
+    final picked = await _picker.pickMultiImage(maxWidth: 1600, imageQuality: 82);
+    if (picked.isEmpty) return;
+    final added = <_Photo>[];
+    for (final file in picked.take(room)) {
+      added.add(_Photo(file, await file.readAsBytes()));
     }
+    if (!mounted) return;
+    if (picked.length > room) showFoodSnack(context, 'Only $_maxPhotos photos can be added.');
+    setState(() => _photos.addAll(added));
+  }
+
+  Future<void> _pickMenu() async {
+    final file = await _picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1800,
+      imageQuality: 82,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (mounted) setState(() => _menu = _Photo(file, bytes));
+  }
+
+  Future<void> _pickLocation() async {
+    final result = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute(builder: (_) => LocationPickerScreen(initial: _location)),
+    );
+    if (result != null && mounted) setState(() => _location = result);
+  }
+
+  Map<String, dynamic> _body(List<String> imageUrls, String? menuUrl) {
+    final email = _email.text.trim();
+    final zomato = _zomato.text.trim();
+    final swiggy = _swiggy.text.trim();
+    return {
+      'name': _name.text.trim(),
+      'description': _description.text.trim(),
+      'cuisine': _cuisine.text.trim(),
+      'category': _category,
+      'lat': _location!.latitude,
+      'lng': _location!.longitude,
+      'address': _address.text.trim(),
+      'phone': _phone.text.trim(),
+      'hours': _hours.text.trim(),
+      'images': imageUrls,
+      if (menuUrl != null) 'menu_image': menuUrl,
+      if (email.isNotEmpty) 'business_email': email,
+      if (zomato.isNotEmpty) 'zomato_url': zomato,
+      if (swiggy.isNotEmpty) 'swiggy_url': swiggy,
+    };
   }
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_cuisineValue.isEmpty) {
-      _snack('Choose a cuisine.');
+    if (_location == null) {
+      setState(() => _error = 'Pick the restaurant location on the map.');
       return;
     }
-    if (!_pinned) {
-      _snack('Move the map so the pin sits on the restaurant.');
-      return;
-    }
-
     setState(() {
-      _submitting = true;
-      _progress = '';
+      _busy = true;
+      _error = null;
+      _status = null;
     });
-
     try {
-      var urls = <String>[];
-      if (_photos.isNotEmpty) {
-        setState(() => _progress = 'Uploading ${_photos.length} photo(s)…');
-        urls = await uploadService.uploadImages(_photos);
+      final toUpload = [..._photos, if (_menu != null) _menu!];
+      for (var i = 0; i < toUpload.length; i++) {
+        final photo = toUpload[i];
+        if (photo.url == null) {
+          setState(() => _status = 'Uploading photo ${i + 1} of ${toUpload.length}…');
+          photo.url = await uploadService.uploadImage(photo.file);
+        }
       }
-
-      setState(() => _progress = 'Sending for review…');
-
-      // Only send values the server accepts. Empty optional fields are left out.
-      final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
-      final body = <String, dynamic>{
-        'name': _name.text.trim(),
-        'cuisine': _cuisineValue,
-        'category': _cuisineValue,
-        'address': _address.text.trim(),
-        'lat': _pin.latitude,
-        'lng': _pin.longitude,
-        'images': urls,
-      };
-      if (digits.isNotEmpty) body['phone'] = digits;
-      if (_hours.text.trim().isNotEmpty) body['hours'] = _hours.text.trim();
-      if (_description.text.trim().isNotEmpty) body['description'] = _description.text.trim();
-
-      await restaurantRepository.createSubmission(body);
-
-      if (!mounted) return;
-      _formKey.currentState?.reset();
-      for (final c in [_name, _requestedCuisine, _address, _phone, _hours, _description]) {
-        c.clear();
-      }
-      setState(() {
-        _photos.clear();
-        _cuisine = null;
-        _pinned = false;
-        _pin = hyderabad;
-      });
-      _snack(
-        _requesting
-            ? 'Thanks! Your restaurant and the new cuisine are waiting for review.'
-            : 'Thanks! Your restaurant is waiting for review.',
+      setState(() => _status = 'Sending for review…');
+      final message = await submissionRepository.submit(
+        _body([for (final p in _photos) p.url!], _menu?.url),
       );
+      if (mounted) setState(() => _sentMessage = message);
     } on ApiException catch (e) {
-      if (e.statusCode == 403) {
-        _snack(
-          e.message,
-          action: SnackBarAction(
-            label: 'Resend email',
-            onPressed: () => FirebaseAuth.instance.currentUser?.sendEmailVerification(),
-          ),
-        );
-      } else {
-        _snack(e.message);
-      }
+      if (!mounted) return;
+      setState(() {
+        if (e.statusCode == 403) {
+          _needsVerify = true;
+        } else {
+          _error = e.message;
+        }
+      });
     } catch (_) {
-      _snack('Something went wrong. Please try again.');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _submitting = false;
-          _progress = '';
-        });
-      }
+      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _status = null;
+      });
     }
   }
 
-  InputDecoration _decoration(String hint, IconData icon) {
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: FoodColors.line),
-    );
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(color: FoodColors.mute),
-      prefixIcon: Icon(icon, color: FoodColors.mute),
-      filled: true,
-      fillColor: Colors.white,
-      border: border,
-      enabledBorder: border,
-      focusedBorder: border.copyWith(borderSide: const BorderSide(color: FoodColors.brown)),
-      errorBorder: border.copyWith(borderSide: const BorderSide(color: FoodColors.danger)),
-      focusedErrorBorder: border.copyWith(borderSide: const BorderSide(color: FoodColors.danger)),
-    );
+  void _reset() {
+    for (final c in [_name, _cuisine, _description, _address, _phone, _hours, _email, _zomato, _swiggy]) {
+      c.clear();
+    }
+    setState(() {
+      _category = 'Other';
+      _location = null;
+      _photos.clear();
+      _menu = null;
+      _sentMessage = null;
+      _error = null;
+    });
+  }
+
+  String? _optionalEmail(String? v) {
+    final t = (v ?? '').trim();
+    return t.isEmpty ? null : Validators.email(t);
+  }
+
+  String? _optionalUrl(String? v) {
+    final t = (v ?? '').trim();
+    if (t.isEmpty) return null;
+    final uri = Uri.tryParse(t);
+    final ok = uri != null && (uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isNotEmpty;
+    return ok ? null : 'Enter a link starting with https://';
   }
 
   @override
   Widget build(BuildContext context) {
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+    if (_sentMessage != null) return _Success(message: _sentMessage!, onAnother: _reset);
+
+    return Column(
+      children: [
+        const ScreenHeader(title: 'Add a Restaurant'),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_needsVerify) ...[
+                        VerifyEmailNotice(onVerified: () => setState(() => _needsVerify = false)),
+                        const SizedBox(height: 16),
+                      ],
+                      _title('Photos', 'Up to $_maxPhotos. The first one is the cover.'),
+                      _photoGrid(),
+                      const SizedBox(height: 22),
+                      _title('Basics'),
+                      AppTextField(
+                        label: 'Restaurant name',
+                        icon: Icons.storefront_outlined,
+                        controller: _name,
+                        textInputAction: TextInputAction.next,
+                        validator: (v) =>
+                            (v ?? '').trim().length < 2 ? 'Enter the restaurant name' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        value: _categories.contains(_category) ? _category : 'Other',
+                        isExpanded: true,
+                        icon: Icon(Icons.expand_more, color: FoodColors.espresso),
+                        decoration: _decoration('Category', Icons.category_outlined),
+                        borderRadius: BorderRadius.circular(16),
+                        dropdownColor: FoodColors.cream,
+                        items: [
+                          for (final c in _categories) DropdownMenuItem(value: c, child: Text(c)),
+                        ],
+                        onChanged: (v) => setState(() => _category = v ?? 'Other'),
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        label: 'Cuisine (e.g. Biryani, Italian)',
+                        icon: Icons.restaurant_outlined,
+                        controller: _cuisine,
+                        textInputAction: TextInputAction.next,
+                        validator: (v) =>
+                            (v ?? '').trim().isEmpty ? 'Enter the cuisine' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        label: 'Description (optional)',
+                        icon: Icons.notes_outlined,
+                        controller: _description,
+                        maxLines: 3,
+                      ),
+                      const SizedBox(height: 22),
+                      _title('Location'),
+                      AppTextField(
+                        label: 'Address',
+                        icon: Icons.place_outlined,
+                        controller: _address,
+                        maxLines: 2,
+                        keyboardType: TextInputType.streetAddress,
+                      ),
+                      const SizedBox(height: 12),
+                      SoftCard(
+                        onTap: _pickLocation,
+                        radius: 18,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _location == null ? Icons.add_location_alt_outlined : Icons.check_circle,
+                              color: _location == null ? FoodColors.espresso : FoodColors.success,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _location == null
+                                    ? 'Pick location on map'
+                                    : 'Location set  (${_location!.latitude.toStringAsFixed(4)}, ${_location!.longitude.toStringAsFixed(4)})',
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            Icon(Icons.chevron_right, color: FoodColors.espresso),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      _title('Details (optional)'),
+                      AppTextField(
+                        label: 'Phone (10 digits)',
+                        icon: Icons.call_outlined,
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        validator: (v) {
+                          final t = (v ?? '').trim();
+                          if (t.isEmpty) return null;
+                          return RegExp(r'^\d{10}$').hasMatch(t)
+                              ? null
+                              : 'Phone number must be exactly 10 digits';
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        label: 'Opening hours (e.g. 11:00 AM – 11:00 PM)',
+                        icon: Icons.schedule_outlined,
+                        controller: _hours,
+                      ),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        label: 'Business email',
+                        icon: Icons.mail_outline,
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        validator: _optionalEmail,
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        label: 'Zomato link',
+                        icon: Icons.link,
+                        controller: _zomato,
+                        keyboardType: TextInputType.url,
+                        validator: _optionalUrl,
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        label: 'Swiggy link',
+                        icon: Icons.link,
+                        controller: _swiggy,
+                        keyboardType: TextInputType.url,
+                        validator: _optionalUrl,
+                      ),
+                      const SizedBox(height: 14),
+                      _menuPicker(),
+                      const SizedBox(height: 22),
+                      if (_error != null) ...[
+                        MessageBox(text: _error!, isError: true),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_status != null) ...[
+                        Center(
+                          child: Text(_status!, style: TextStyle(color: FoodColors.mute)),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      FoodButton(
+                        label: 'Submit for Review',
+                        busy: _busy,
+                        onPressed: _busy ? null : _submit,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'New places are checked by our team before they appear on Food Atlas.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: FoodColors.mute, fontSize: 12.5, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _title(String text, [String? subtitle]) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Add a Restaurant', style: displayFont(size: 28, weight: FontWeight.w700)),
-          const SizedBox(height: 18),
-          _photoArea(),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _name,
-            textInputAction: TextInputAction.next,
-            decoration: _decoration('Restaurant Name', Icons.storefront_outlined),
-            validator: (v) =>
-                (v == null || v.trim().length < 2) ? 'Enter the restaurant name' : null,
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            value: _cuisine,
-            isExpanded: true,
-            decoration: _decoration('Cuisine', Icons.restaurant_menu_outlined),
-            items: [
-              for (final c in _cuisineNames) DropdownMenuItem(value: c, child: Text(c)),
-              const DropdownMenuItem(
-                value: _requestOption,
-                child: Text('+ Request a new cuisine'),
-              ),
-            ],
-            onChanged: (v) => setState(() => _cuisine = v),
-            validator: (v) => v == null ? 'Choose a cuisine' : null,
-          ),
-          if (_requesting) ...[
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _requestedCuisine,
-              decoration: _decoration('Name the cuisine you want added', Icons.edit_outlined),
-              validator: (v) =>
-                  (v == null || v.trim().length < 2) ? 'Name the cuisine' : null,
+          Text(text, style: displayFont(size: 20, weight: FontWeight.w700)),
+          if (subtitle != null)
+            Text(subtitle, style: TextStyle(color: FoodColors.mute, fontSize: 12.5)),
+        ],
+      ),
+    );
+  }
+
+  InputDecoration _decoration(String hint, IconData icon) {
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: c, width: w),
+        );
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: FoodColors.mute, fontWeight: FontWeight.w500),
+      prefixIcon: Icon(icon, color: FoodColors.espresso, size: 21),
+      filled: true,
+      fillColor: FoodColors.cream,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      border: border(FoodColors.line),
+      enabledBorder: border(FoodColors.line),
+      focusedBorder: border(FoodColors.brown, 1.6),
+    );
+  }
+
+  Widget _thumb(Uint8List bytes, VoidCallback onRemove, {bool cover = false}) {
+    return SizedBox(
+      width: 88,
+      height: 88,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.memory(bytes, fit: BoxFit.cover),
             ),
-            const Padding(
-              padding: EdgeInsets.only(top: 6, left: 4),
-              child: Text(
-                'An admin reviews it with the restaurant. Once approved, it appears in the list.',
-                style: TextStyle(color: FoodColors.mute, fontSize: 12.5),
+          ),
+          if (cover)
+            Positioned(
+              left: 6,
+              bottom: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.black.o(0.55),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: const Text('Cover', style: TextStyle(color: Colors.white, fontSize: 10.5)),
               ),
             ),
-          ],
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _address,
-            minLines: 2,
-            maxLines: 3,
-            decoration: _decoration('Address', Icons.place_outlined),
-            validator: (v) => (v == null || v.trim().length < 5) ? 'Enter the address' : null,
-          ),
-          const SizedBox(height: 14),
-          const Text('Pin the restaurant on the map',
-              style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          _locationPicker(),
-          const SizedBox(height: 12),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('More details (optional)',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-            children: [
-              TextFormField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                decoration: _decoration('Phone (10 digits)', Icons.call_outlined),
-                validator: (v) {
-                  final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
-                  if (digits.isEmpty || digits.length == 10) return null;
-                  return 'Enter a 10-digit phone number';
-                },
+          Positioned(
+            top: 4,
+            right: 4,
+            child: GestureDetector(
+              onTap: _busy ? null : onRemove,
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(color: Colors.black.o(0.6), shape: BoxShape.circle),
+                child: const Icon(Icons.close, size: 14, color: Colors.white),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _hours,
-                decoration:
-                    _decoration('Opening hours (e.g., 11 AM – 11 PM)', Icons.schedule_outlined),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _description,
-                minLines: 2,
-                maxLines: 4,
-                decoration: _decoration('About this place', Icons.notes_outlined),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (_submitting && _progress.isNotEmpty) ...[
-            Text(_progress, style: const TextStyle(color: FoodColors.mute)),
-            const SizedBox(height: 10),
-          ],
-          FilledButton(
-            onPressed: _submitting ? null : _submit,
-            child: _submitting
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
-                  )
-                : const Text('Submit for Review'),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _locationPicker() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        height: 240,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            GoogleMap(
-              initialCameraPosition: CameraPosition(target: _pin, zoom: 16),
-              onCameraMove: (position) {
-                // Only the first move needs a rebuild; later moves just update the value.
-                _pin = position.target;
-                if (!_pinned) setState(() => _pinned = true);
-              },
-              zoomControlsEnabled: true,
-              mapToolbarEnabled: false,
-              myLocationButtonEnabled: false,
-              compassEnabled: false,
-            ),
-            // The pin stays in the middle; the map moves under it.
-            IgnorePointer(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 30),
-                child: Icon(Icons.location_on, size: 44, color: FoodColors.brown),
-              ),
-            ),
-            Positioned(
-              left: 10,
-              right: 10,
-              bottom: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  _pinned
-                      ? 'Pin placed. Move the map to adjust it.'
-                      : 'Drag the map until the pin is on the restaurant.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+  Widget _photoGrid() {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (var i = 0; i < _photos.length; i++)
+          _thumb(_photos[i].bytes, () => setState(() => _photos.removeAt(i)), cover: i == 0),
+        if (_photos.length < _maxPhotos)
+          SizedBox(
+            width: 88,
+            height: 88,
+            child: DashedBox(
+              onTap: _busy ? null : _pickPhotos,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_photo_alternate_outlined, color: FoodColors.brown),
+                    SizedBox(height: 4),
+                    Text('Add', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
 
-  Widget _photoArea() {
-    return InkWell(
-      onTap: _submitting ? null : _pickPhotos,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        height: 150,
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: FoodColors.sand,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: FoodColors.beige, width: 1.6),
-        ),
-        child: _photos.isEmpty
-            ? const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+  Widget _menuPicker() {
+    final menu = _menu;
+    if (menu != null) {
+      return Row(
+        children: [
+          _thumb(menu.bytes, () => setState(() => _menu = null)),
+          const SizedBox(width: 12),
+          const Expanded(child: Text('Menu photo added', style: TextStyle(fontWeight: FontWeight.w600))),
+        ],
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: _busy ? null : _pickMenu,
+      icon: const Icon(Icons.menu_book_outlined, size: 19),
+      label: const Text('Add a menu photo (optional)'),
+    );
+  }
+}
+
+class _Success extends StatelessWidget {
+  const _Success({required this.message, required this.onAnother});
+
+  final String message;
+  final VoidCallback onAnother;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const ScreenHeader(title: 'Add a Restaurant'),
+        Expanded(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.add_photo_alternate_outlined, color: FoodColors.brown, size: 30),
-                  SizedBox(height: 8),
-                  Text('Add Photos', style: TextStyle(fontWeight: FontWeight.w700)),
-                  SizedBox(height: 2),
-                  Text('(up to 5)', style: TextStyle(color: FoodColors.mute, fontSize: 13)),
-                ],
-              )
-            : Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (var i = 0; i < _photos.length; i++)
-                    Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: SizedBox(
-                            width: 72,
-                            height: 72,
-                            child: Image.network(_photos[i].path, fit: BoxFit.cover),
-                          ),
-                        ),
-                        Positioned(
-                          top: 2,
-                          right: 2,
-                          child: GestureDetector(
-                            onTap: () => setState(() => _photos.removeAt(i)),
-                            child: const CircleAvatar(
-                              radius: 10,
-                              backgroundColor: Colors.black54,
-                              child: Icon(Icons.close, size: 12, color: Colors.white),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  Icon(Icons.check_circle_rounded, size: 64, color: FoodColors.success),
+                  const SizedBox(height: 16),
+                  Text('Sent for review', style: displayFont(size: 26, weight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: FoodColors.mute, height: 1.5),
+                  ),
+                  const SizedBox(height: 26),
+                  FoodButton(
+                    label: 'View my contributions',
+                    onPressed: () => Navigator.of(context)
+                        .pushReplacementNamed(AppRoutes.myContributions),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(onPressed: onAnother, child: const Text('Add another place')),
                 ],
               ),
-      ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

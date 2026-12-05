@@ -6,6 +6,7 @@ import '../screens/auth/sign_up_screen.dart';
 import '../screens/gate/auth_gate.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/profile/edit_profile_screen.dart';
+import '../screens/profile/my_submissions_screen.dart';
 import '../screens/restaurant/restaurant_detail_screen.dart';
 import '../screens/reviews/reviews_screen.dart';
 import '../screens/saved/saved_screen.dart';
@@ -16,7 +17,6 @@ import '../screens/shell/main_shell.dart';
 /// so refreshing the browser keeps the same restaurant open.
 /// Explore and Map are tabs inside the shell, not separate routes.
 class AppRoutes {
-  /// Decides between app, sign-in and onboarding based on the saved session.
   static const gate = '/';
   static const onboarding = '/onboarding';
   static const signIn = '/sign-in';
@@ -25,6 +25,7 @@ class AppRoutes {
   static const collections = '/collections';
   static const addRestaurant = '/add-restaurant';
   static const editProfile = '/edit-profile';
+  static const myContributions = '/my-contributions';
   static const settings = '/settings';
   static const _restaurantPrefix = '/restaurant/';
   static const _reviewsSuffix = '/reviews';
@@ -41,6 +42,7 @@ class AppRoutes {
     collections: (_) => const SavedScreen(showBack: true),
     addRestaurant: (_) => const AddRestaurantScreen(),
     editProfile: (_) => const EditProfileScreen(),
+    myContributions: (_) => const MySubmissionsScreen(),
     settings: (_) => const SettingsScreen(),
   };
 

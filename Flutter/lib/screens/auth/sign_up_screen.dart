@@ -94,7 +94,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   child: IconButton(
                     tooltip: 'Back',
                     icon: const Icon(Icons.arrow_back),
-                    onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
+                    onPressed: _busy
+    ? null
+    : () {
+        Navigator.of(context).pushReplacementNamed(
+          AppRoutes.signIn,
+        );
+      },
                   ),
                 ),
               ),

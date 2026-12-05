@@ -1,4 +1,5 @@
-/// One written review. Parsing is tolerant of a few alternative key names.
+/// One written review. Matches the backend: id, user_name, rating, comment,
+/// created_at, updated_at and `mine` (true when written by the signed-in user).
 class Review {
   const Review({
     required this.id,
@@ -6,6 +7,7 @@ class Review {
     required this.rating,
     required this.comment,
     this.createdAt,
+    this.mine = false,
   });
 
   final String id;
@@ -13,25 +15,19 @@ class Review {
   final int rating;
   final String comment;
   final DateTime? createdAt;
+  final bool mine;
 
   factory Review.fromJson(Map<String, dynamic> j) {
-    String s(List<String> keys) {
-      for (final k in keys) {
-        final v = j[k];
-        if (v is String && v.trim().isNotEmpty) return v.trim();
-      }
-      return '';
-    }
-
-    final created = s(['created_at', 'createdAt', 'date']);
+    final name = (j['user_name'] as String?)?.trim() ?? '';
+    final created = j['created_at'];
+    final rating = ((j['rating'] as num?) ?? 0).round();
     return Review(
-      id: s(['id', '_id']),
-      userName: s(['user_name', 'author', 'name', 'username']).isEmpty
-          ? 'Food Atlas member'
-          : s(['user_name', 'author', 'name', 'username']),
-      rating: (((j['rating'] as num?) ?? 0).round().clamp(0, 5) as num).toInt(),
-      comment: s(['comment', 'text', 'body', 'review']),
-      createdAt: created.isEmpty ? null : DateTime.tryParse(created),
+      id: j['id']?.toString() ?? '',
+      userName: name.isEmpty ? 'Food Atlas member' : name,
+      rating: rating < 0 ? 0 : (rating > 5 ? 5 : rating),
+      comment: (j['comment'] as String?)?.trim() ?? '',
+      createdAt: created is String ? DateTime.tryParse(created) : null,
+      mine: j['mine'] == true,
     );
   }
 }

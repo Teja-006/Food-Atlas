@@ -5,8 +5,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .db import ensure_indexes
-from .routers import admin_submissions, auth, profile, restaurants, saved_places, submissions, uploads
-
+from .routers import (
+    admin_submissions,
+    auth,
+    profile,
+    restaurants,
+    reviews,
+    saved_places,
+    submissions,
+    uploads,
+)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -29,12 +37,12 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
 
 # Responses that involve a person's identity or admin data must never be cached.
-_NO_STORE = ("/api/auth", "/api/submissions", "/api/users", "/api/internal")
+_NO_STORE = ("/api/auth", "/api/submissions", "/api/users", "/api/internal", "/api/reviews")
 
 
 @app.middleware("http")
@@ -53,10 +61,11 @@ app.include_router(restaurants.router)
 app.include_router(restaurants.stats_router)
 app.include_router(saved_places.router)
 app.include_router(submissions.router)
-app.include_router(uploads.router)
-app.include_router(profile.router)
 app.include_router(admin_submissions.router)
-
+app.include_router(profile.router)
+app.include_router(reviews.router)
+app.include_router(reviews.mine_router)
+app.include_router(uploads.router)
 
 @app.get("/api/health")
 def health():

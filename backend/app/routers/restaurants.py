@@ -29,9 +29,8 @@ def _contains(text: str) -> dict:
 # a few") means a field added to the database later cannot leak by accident. Older records
 # created before the review workflow still carry an `added_by` user id; it is not listed here.
 PUBLIC_FIELDS = (
-    "name", "description", "cuisine", "category", "address", "phone", "business_email", "hours",
-    "images", "menu_image", "zomato_url", "swiggy_url", "rating", "review_count",
-    "created_at", "updated_at",
+    "name", "description", "cuisine", "category", "address", "phone", "hours",
+    "price_range", "image", "images", "rating", "review_count", "created_at", "updated_at",
 )
 
 
@@ -51,13 +50,12 @@ def list_restaurants(
     category: str | None = Query(None, max_length=60),
     cuisine: str | None = Query(None, max_length=60),
     min_rating: float = Query(0, ge=0, le=5),
-    sort: str = Query("rating", pattern="^(rating|name)$"),
     lat: float | None = Query(None, ge=-90, le=90),
     lng: float | None = Query(None, ge=-180, le=180),
     radius_km: float = Query(10, gt=0, le=500),
+    bbox: str | None = Query(None, max_length=120),  # "west,south,east,north" (visible map area)
     limit: int = Query(50, ge=1, le=200),
     skip: int = Query(0, ge=0),
-    bbox: str | None = Query(None, max_length=120),
 ):
     query: dict = {}
     if category and category.lower() != "all":
@@ -74,18 +72,19 @@ def list_restaurants(
         query["location"] = {
             "$geoWithin": {"$centerSphere": [[lng, lat], radius_km / EARTH_RADIUS_KM]}
         }
+
     if bbox:
         try:
-            min_lng, min_lat, max_lng, max_lat = (float(v) for v in bbox.split(","))
+            west, south, east, north = (float(v) for v in bbox.split(","))
         except ValueError:
-            raise HTTPException(status_code=422, detail="bbox must be minLng,minLat,maxLng,maxLat")
-        query["location"] = {"$geoWithin": {"$box": [[min_lng, min_lat], [max_lng, max_lat]]}}
+            raise HTTPException(status_code=400, detail="bbox must be west,south,east,north")
+        if not (-180 <= west <= 180 and -180 <= east <= 180 and -90 <= south <= 90 and -90 <= north <= 90):
+            raise HTTPException(status_code=400, detail="bbox values are out of range")
+        query["location"] = {"$geoWithin": {"$box": [[west, south], [east, north]]}}
 
-    order = [("rating", -1), ("name", 1)] if sort == "rating" else [("name", 1)]
     total = restaurants.count_documents(query)
-    cursor = restaurants.find(query).sort(order).skip(skip).limit(limit)
+    cursor = restaurants.find(query).sort([("rating", -1), ("name", 1)]).skip(skip).limit(limit)
     return {"items": [_serialize(d) for d in cursor], "total": total}
-
 
 
 # Declared before "/{restaurant_id}" so it isn't treated as an id.

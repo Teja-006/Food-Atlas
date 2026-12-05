@@ -68,10 +68,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         child: SafeArea(
+          top: false,
+          bottom: true,
           child: Column(
             children: [
               SizedBox(
-                height: 48,
+                height: 0,
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: Padding(
@@ -172,7 +174,11 @@ class _OnboardingPage extends StatelessWidget {
     return Column(
       children: [
         if (topSlot != null) topSlot!,
-        Expanded(child: illustration),
+        Expanded(
+  child: SizedBox.expand(
+    child: illustration,
+  ),
+),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28),
           child: Column(
@@ -197,6 +203,7 @@ class _OnboardingPage extends StatelessWidget {
   }
 }
 
+
 class _HyderabadIllustration extends StatelessWidget {
   const _HyderabadIllustration();
 
@@ -205,23 +212,27 @@ class _HyderabadIllustration extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // The Charminar photo covers the whole top area, fading out towards the text.
+        // Full-screen Charminar background.
         ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (rect) => const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             stops: [0.62, 1],
-            colors: [Colors.white, Colors.transparent],
+            colors: [
+              Colors.white,
+              Colors.transparent,
+            ],
           ).createShader(rect),
           child: const CharminarArt(),
         ),
-        // Light veil at the top so the logo and tagline stay readable over the sky.
+
+        // Soft overlay behind the branding for readability.
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          height: 150,
+          height: 190,
           child: IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -229,24 +240,62 @@ class _HyderabadIllustration extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    FoodColors.ivory.withOpacity(0.55),
-                    FoodColors.ivory.withOpacity(0),
+                    FoodColors.ivory.withOpacity(0.35),
+                    FoodColors.ivory.withOpacity(0.12),
+                    Colors.transparent,
                   ],
                 ),
               ),
             ),
           ),
         ),
-        const Positioned(
-          top: 14,
+
+        // Text-only Food Atlas branding. No location pin.
+        Positioned(
+          top: 20,
           left: 0,
           right: 0,
-          child: Center(child: FoodLogo(size: 46, showTagline: true)),
+          child: Center(
+            child: Column(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    Text(
+      'Food Atlas',
+      textAlign: TextAlign.center,
+      style: displayFont(
+        size: 46,
+        weight: FontWeight.w800,
+      ).copyWith(
+        color: FoodColors.espresso, // Original colour
+        letterSpacing: 0.3,
+        height: 1.1,
+      ),
+    ),
+
+    const SizedBox(height: 5),
+
+    Transform.translate(
+      offset: const Offset(8, -4), // 8px right, 4px up
+      child: const Text(
+        'DISCOVER  •  DINE  •  SHARE',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 15,
+          letterSpacing: 2.5,
+          color: FoodColors.espresso,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    ),
+  ],
+),
+          ),
         ),
       ],
     );
   }
 }
+
 class _TopSpotsIllustration extends StatelessWidget {
   const _TopSpotsIllustration({required this.spots});
 

@@ -1,9 +1,5 @@
-"""Photo uploads for restaurant submissions.
 
-The app sends the photos here (signed-in, email-verified users only). The server checks
-each file, uploads it to Cloudinary, and returns the links. The app then saves those
-links with the submission, so MongoDB stores URLs and never the image bytes.
-"""
+"""Photo uploads for restaurant submissions and user profile pictures."""
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -28,7 +24,10 @@ def _reserve_quota(uid: str, count: int) -> None:
         return_document=ReturnDocument.AFTER,
     )
     if doc["count"] > get_settings().max_uploads_per_day:
-        raise HTTPException(status_code=429, detail="Daily photo limit reached. Try again tomorrow.")
+        raise HTTPException(
+            status_code=429,
+            detail="Daily photo limit reached. Try again tomorrow.",
+        )
 
 
 @router.post("/images")
@@ -37,9 +36,11 @@ def upload_images(
     user: dict = Depends(require_user),
 ):
     if not files or len(files) > MAX_FILES_PER_REQUEST:
-        raise HTTPException(status_code=400, detail=f"Send between 1 and {MAX_FILES_PER_REQUEST} photos")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Send between 1 and {MAX_FILES_PER_REQUEST} photos",
+        )
 
-    # Check every file before storing anything or spending quota.
     checked = []
     for f in files:
         data = f.file.read(cloud_storage.MAX_BYTES + 1)
@@ -47,5 +48,26 @@ def upload_images(
         checked.append((data, mime))
 
     _reserve_quota(user["uid"], len(checked))
-    urls = [cloud_storage.upload_photo(data, mime) for data, mime in checked]
+    urls = [
+        cloud_storage.upload_photo(data, mime)
+        for data, mime in checked
+    ]
     return {"urls": urls}
+
+
+@router.post("/profile-image")
+def upload_profile_image(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_user),
+):
+    data = file.file.read(cloud_storage.MAX_BYTES + 1)
+    mime = cloud_storage.check_photo(data)
+
+    _reserve_quota(user["uid"], 1)
+
+    result = cloud_storage.upload_profile_photo(
+        data,
+        mime,
+        user["uid"],
+    )
+    return result

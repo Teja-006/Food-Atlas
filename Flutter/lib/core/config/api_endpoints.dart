@@ -1,12 +1,16 @@
-/// Paths (relative to `<API_BASE_URL>/api`) for the features added in the redesign.
-///
-/// The existing restaurant and saved-places paths live in `RestaurantRepository`.
-/// The two below are NOT confirmed against your FastAPI routes. If your backend
-/// uses different paths, change them here and nothing else needs to move.
+
+/// Paths (relative to `<API_BASE_URL>/api`).
 class ApiEndpoints {
   /// GET returns the profile, PUT saves it.
-  static const profile = '/users/me/profile';
+  static const profile = '/users/me';
 
-  /// GET lists reviews, POST adds one: body `{ "rating": 1-5, "comment": "..." }`.
-  static String reviews(String restaurantId) => '/restaurants/$restaurantId/reviews';
+  /// GET lists reviews (public), POST adds or edits yours.
+  static String reviews(String restaurantId) =>
+      '/restaurants/$restaurantId/reviews';
+
+  /// GET: reviews written by the signed-in user.
+  static const myReviews = '/reviews/mine';
+
+  /// Restaurant submission endpoints.
+  static const submissions = '/submissions';
 }

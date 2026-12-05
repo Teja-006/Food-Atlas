@@ -10,6 +10,8 @@ class RestaurantRepository {
   /// Cached cuisine list, so every screen shares one request.
   Future<List<CategoryCount>>? _categoriesCache;
 
+  /// Restaurant search. Use [lat]/[lng]/[radiusKm] for a circle, or [bbox]
+  /// ("west,south,east,north") for the visible part of a map.
   Future<RestaurantPage> search({
     String? query,
     String? category,
@@ -19,6 +21,7 @@ class RestaurantRepository {
     double? lat,
     double? lng,
     double? radiusKm,
+    String? bbox,
   }) async {
     final data = await _api.get(
       '/restaurants',
@@ -31,6 +34,7 @@ class RestaurantRepository {
         'lat': lat?.toString(),
         'lng': lng?.toString(),
         'radius_km': radiusKm?.toString(),
+        'bbox': bbox,
       },
     ) as Map<String, dynamic>;
 

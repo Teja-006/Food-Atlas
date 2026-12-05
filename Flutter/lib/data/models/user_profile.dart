@@ -1,7 +1,5 @@
+
 /// Editable profile fields shown on the Edit Profile page.
-///
-/// JSON keys are snake_case like the rest of the API. [fromJson] is tolerant:
-/// it accepts a few alternative key names and nested `profile` / `user` objects.
 class UserProfile {
   const UserProfile({
     this.fullName = '',
@@ -12,6 +10,7 @@ class UserProfile {
     this.city = '',
     this.neighbourhood = '',
     this.photoUrl = '',
+    this.photoPublicId = '',
     this.notifyNearby = true,
     this.notifyWeekly = false,
   });
@@ -19,13 +18,15 @@ class UserProfile {
   final String fullName;
   final String username;
   final String phone;
-
-  /// ISO date, `yyyy-MM-dd`, or empty.
   final String dateOfBirth;
   final String gender;
   final String city;
   final String neighbourhood;
   final String photoUrl;
+
+  /// Cloudinary public ID for deleting the previous profile picture.
+  final String photoPublicId;
+
   final bool notifyNearby;
   final bool notifyWeekly;
 
@@ -38,6 +39,7 @@ class UserProfile {
     String? city,
     String? neighbourhood,
     String? photoUrl,
+    String? photoPublicId,
     bool? notifyNearby,
     bool? notifyWeekly,
   }) {
@@ -50,6 +52,7 @@ class UserProfile {
       city: city ?? this.city,
       neighbourhood: neighbourhood ?? this.neighbourhood,
       photoUrl: photoUrl ?? this.photoUrl,
+      photoPublicId: photoPublicId ?? this.photoPublicId,
       notifyNearby: notifyNearby ?? this.notifyNearby,
       notifyWeekly: notifyWeekly ?? this.notifyWeekly,
     );
@@ -64,16 +67,22 @@ class UserProfile {
         'city': city,
         'neighbourhood': neighbourhood,
         'photo_url': photoUrl,
+        'photo_public_id': photoPublicId,
         'notify_nearby': notifyNearby,
         'notify_weekly': notifyWeekly,
       };
 
   factory UserProfile.fromJson(Map<String, dynamic> raw) {
     var j = raw;
+
     for (final key in const ['profile', 'user']) {
-      if (j[key] is Map<String, dynamic>) j = j[key] as Map<String, dynamic>;
+      if (j[key] is Map<String, dynamic>) {
+        j = j[key] as Map<String, dynamic>;
+      }
     }
-    final notifications = j['notifications'] is Map ? j['notifications'] as Map : const {};
+
+    final notifications =
+        j['notifications'] is Map ? j['notifications'] as Map : const {};
 
     String s(List<String> keys) {
       for (final k in keys) {
@@ -99,14 +108,16 @@ class UserProfile {
       city: s(['city']),
       neighbourhood: s(['neighbourhood', 'neighborhood']),
       photoUrl: s(['photo_url', 'photoURL', 'avatar_url']),
+      photoPublicId: s(['photo_public_id']),
       notifyNearby: b(['notify_nearby'], notifications['nearby'], true),
       notifyWeekly: b(['notify_weekly'], notifications['weekly'], false),
     );
   }
 
-  /// Non-empty values of [other] win; used to layer server data over local data.
   UserProfile overlay(UserProfile other) {
-    String pick(String mine, String theirs) => theirs.isNotEmpty ? theirs : mine;
+    String pick(String mine, String theirs) =>
+        theirs.isNotEmpty ? theirs : mine;
+
     return UserProfile(
       fullName: pick(fullName, other.fullName),
       username: pick(username, other.username),
@@ -116,6 +127,7 @@ class UserProfile {
       city: pick(city, other.city),
       neighbourhood: pick(neighbourhood, other.neighbourhood),
       photoUrl: pick(photoUrl, other.photoUrl),
+      photoPublicId: pick(photoPublicId, other.photoPublicId),
       notifyNearby: other.notifyNearby,
       notifyWeekly: other.notifyWeekly,
     );

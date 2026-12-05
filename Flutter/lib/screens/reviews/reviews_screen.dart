@@ -13,6 +13,7 @@ import '../../widgets/notice_panel.dart';
 import '../../widgets/screen_header.dart';
 import '../../widgets/soft_card.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/verify_email_notice.dart';
 
 /// Reviews for one restaurant: rating summary, breakdown, written reviews and
 /// a "Write a Review" sheet. Uses [ReviewRepository] (see `ApiEndpoints.reviews`).
@@ -73,14 +74,18 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       Navigator.of(context).pushNamed(AppRoutes.signIn);
       return;
     }
-    final posted = await showModalBottomSheet<bool>(
+    Review? existing;
+    for (final r in _page?.items ?? const <Review>[]) {
+      if (r.mine) existing = r;
+    }
+    final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => _WriteReviewSheet(restaurantId: widget.id),
+      builder: (context) => _WriteReviewSheet(restaurantId: widget.id, existing: existing),
     );
-    if (posted == true && mounted) {
-      showFoodSnack(context, 'Thanks for your review!');
+    if (result != null && mounted) {
+      showFoodSnack(context, result == 'deleted' ? 'Review deleted' : 'Thanks for your review!');
       _reloadAll();
     }
   }
@@ -218,7 +223,7 @@ class _Summary extends StatelessWidget {
                   style: const TextStyle(fontSize: 46, fontWeight: FontWeight.w800, height: 1),
                 ),
                 const SizedBox(width: 4),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 4),
                   child: Icon(Icons.star_rounded, color: FoodColors.caramel, size: 30),
                 ),
@@ -227,7 +232,7 @@ class _Summary extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               r.reviewCount > 0 ? '${groupedCount(r.reviewCount)} reviews' : 'No reviews yet',
-              style: const TextStyle(color: FoodColors.mute, fontSize: 13),
+              style: TextStyle(color: FoodColors.mute, fontSize: 13),
             ),
           ],
         ),
@@ -244,7 +249,7 @@ class _Summary extends StatelessWidget {
                           children: [
                             Text('$star', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                             const SizedBox(width: 3),
-                            const Icon(Icons.star_rounded, size: 13, color: FoodColors.caramel),
+                            Icon(Icons.star_rounded, size: 13, color: FoodColors.caramel),
                             const SizedBox(width: 8),
                             Expanded(
                               child: ClipRRect(
@@ -262,7 +267,7 @@ class _Summary extends StatelessWidget {
                               child: Text(
                                 '${(counts[star] * 100 / total).round()}%',
                                 textAlign: TextAlign.right,
-                                style: const TextStyle(fontSize: 11.5, color: FoodColors.mute),
+                                style: TextStyle(fontSize: 11.5, color: FoodColors.mute),
                               ),
                             ),
                           ],
@@ -304,7 +309,8 @@ class _ReviewTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                    Text(review.mine ? '$name (you)' : name,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                     const SizedBox(height: 2),
                     Row(
                       children: [
@@ -312,7 +318,7 @@ class _ReviewTile extends StatelessWidget {
                         const SizedBox(width: 8),
                         Text(
                           timeAgo(review.createdAt),
-                          style: const TextStyle(color: FoodColors.mute, fontSize: 12),
+                          style: TextStyle(color: FoodColors.mute, fontSize: 12),
                         ),
                       ],
                     ),
@@ -332,18 +338,22 @@ class _ReviewTile extends StatelessWidget {
 }
 
 class _WriteReviewSheet extends StatefulWidget {
-  const _WriteReviewSheet({required this.restaurantId});
+  const _WriteReviewSheet({required this.restaurantId, this.existing});
 
   final String restaurantId;
+
+  /// Your current review, if you already wrote one (saving edits it).
+  final Review? existing;
 
   @override
   State<_WriteReviewSheet> createState() => _WriteReviewSheetState();
 }
 
 class _WriteReviewSheetState extends State<_WriteReviewSheet> {
-  final _comment = TextEditingController();
-  int _rating = 0;
+  late final _comment = TextEditingController(text: widget.existing?.comment ?? '');
+  late int _rating = widget.existing?.rating ?? 0;
   bool _busy = false;
+  bool _needsVerify = false;
   String? _error;
 
   @override
@@ -362,20 +372,40 @@ class _WriteReviewSheetState extends State<_WriteReviewSheet> {
       _error = null;
     });
     try {
-      await reviewRepository.add(
+      await reviewRepository.save(
         widget.restaurantId,
         rating: _rating,
         comment: _comment.text.trim(),
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) Navigator.of(context).pop('saved');
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = (e.statusCode == 404 || e.statusCode == 405)
-            ? 'Reviews are not enabled on the server yet.'
-            : e.message;
+        if (e.statusCode == 403) {
+          _needsVerify = true;
+        } else {
+          _error = e.message;
+        }
       });
+    }
+  }
+
+  Future<void> _delete() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await reviewRepository.deleteMine(widget.restaurantId);
+      if (mounted) Navigator.of(context).pop('deleted');
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
     }
   }
 
@@ -387,7 +417,10 @@ class _WriteReviewSheetState extends State<_WriteReviewSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Write a review', style: displayFont(size: 22, weight: FontWeight.w700)),
+          Text(
+            widget.existing == null ? 'Write a review' : 'Edit your review',
+            style: displayFont(size: 22, weight: FontWeight.w700),
+          ),
           const SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -415,24 +448,37 @@ class _WriteReviewSheetState extends State<_WriteReviewSheet> {
               fillColor: FoodColors.cream,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(18),
-                borderSide: const BorderSide(color: FoodColors.line),
+                borderSide: BorderSide(color: FoodColors.line),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(18),
-                borderSide: const BorderSide(color: FoodColors.line),
+                borderSide: BorderSide(color: FoodColors.line),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(18),
-                borderSide: const BorderSide(color: FoodColors.brown, width: 1.6),
+                borderSide: BorderSide(color: FoodColors.brown, width: 1.6),
               ),
             ),
           ),
+          if (_needsVerify) ...[
+            const SizedBox(height: 4),
+            VerifyEmailNotice(onVerified: () => setState(() => _needsVerify = false)),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 4),
             MessageBox(text: _error!, isError: true),
           ],
           const SizedBox(height: 14),
-          FoodButton(label: 'Post review', busy: _busy, onPressed: _busy ? null : _submit),
+          FoodButton(
+            label: widget.existing == null ? 'Post review' : 'Save changes',
+            busy: _busy,
+            onPressed: _busy ? null : _submit,
+          ),
+          if (widget.existing != null)
+            TextButton(
+              onPressed: _busy ? null : _delete,
+              child: Text('Delete my review', style: TextStyle(color: FoodColors.danger)),
+            ),
         ],
       ),
     );

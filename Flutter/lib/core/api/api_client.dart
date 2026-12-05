@@ -24,14 +24,20 @@ class ApiClient {
 
   final http.Client _client;
 
-  Future<dynamic> get(String path, {Map<String, String?> query = const {}}) =>
-      request('GET', path, query: query);
+  Future<dynamic> get(
+    String path, {
+    Map<String, String?> query = const {},
+    bool refresh = false,
+  }) => request('GET', path, query: query);
 
   Future<dynamic> post(String path, {Object? body}) => request('POST', path, body: body);
 
   Future<dynamic> put(String path, {Object? body}) => request('PUT', path, body: body);
 
   Future<dynamic> delete(String path) => request('DELETE', path);
+
+  /// Compatibility hook for repositories; this client currently has no response cache.
+  void clearCache() {}
 
   Future<dynamic> request(
     String method,
