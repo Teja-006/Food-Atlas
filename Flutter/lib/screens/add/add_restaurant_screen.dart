@@ -1,3 +1,4 @@
+
 import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -21,17 +22,15 @@ import '../../widgets/soft_card.dart';
 import '../../widgets/verify_email_notice.dart';
 import 'location_picker_screen.dart';
 
-/// A photo chosen on this device. It is uploaded when the form is submitted.
+/// A photo chosen on this device.
 class _Photo {
   _Photo(this.file, this.bytes);
 
   final XFile file;
   final Uint8List bytes;
-  String? url; // set once uploaded, so a retry does not upload it again
+  String? url;
 }
 
-/// Add a Restaurant: photos are uploaded to the backend, then the place is sent
-/// to `POST /api/submissions` and waits for review before it goes live.
 class AddRestaurantScreen extends StatelessWidget {
   const AddRestaurantScreen({super.key});
 
@@ -45,6 +44,7 @@ class AddRestaurantScreen extends StatelessWidget {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
+
             if (snapshot.data == null) {
               return const Column(
                 children: [
@@ -53,12 +53,14 @@ class AddRestaurantScreen extends StatelessWidget {
                     child: SignInRequired(
                       icon: Icons.add_business_outlined,
                       title: 'Add a restaurant',
-                      message: 'Sign in to share a place with the Food Atlas community.',
+                      message:
+                          'Sign in to share a place with the Food Atlas community.',
                     ),
                   ),
                 ],
               );
             }
+
             return const _AddForm();
           },
         ),
@@ -76,10 +78,12 @@ class _AddForm extends StatefulWidget {
 
 class _AddFormState extends State<_AddForm> {
   static const _maxPhotos = 5;
+  static const _requestCategory = '__request_new_category__';
+
   final _formKey = GlobalKey<FormState>();
   final _picker = ImagePicker();
+
   final _name = TextEditingController();
-  final _cuisine = TextEditingController();
   final _description = TextEditingController();
   final _address = TextEditingController();
   final _phone = TextEditingController();
@@ -90,8 +94,10 @@ class _AddFormState extends State<_AddForm> {
 
   String _category = 'Other';
   LatLng? _location;
+
   final List<_Photo> _photos = [];
   _Photo? _menu;
+
   List<String> _categories = const ['Other'];
 
   bool _busy = false;
@@ -103,13 +109,23 @@ class _AddFormState extends State<_AddForm> {
   @override
   void initState() {
     super.initState();
-    _needsVerify = !(FirebaseAuth.instance.currentUser?.emailVerified ?? false);
+    _needsVerify =
+        !(FirebaseAuth.instance.currentUser?.emailVerified ?? false);
     _loadCategories();
   }
 
   @override
   void dispose() {
-    for (final c in [_name, _cuisine, _description, _address, _phone, _hours, _email, _zomato, _swiggy]) {
+    for (final c in [
+      _name,
+      _description,
+      _address,
+      _phone,
+      _hours,
+      _email,
+      _zomato,
+      _swiggy,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -119,25 +135,118 @@ class _AddFormState extends State<_AddForm> {
     try {
       final list = await restaurantRepository.categories();
       final names = list.map((c) => c.name).toList();
-      if (!names.contains('Other')) names.add('Other');
-      if (mounted) setState(() => _categories = names);
+
+      if (!names.contains('Other')) {
+        names.add('Other');
+      }
+
+      if (mounted) {
+        setState(() => _categories = names);
+      }
     } catch (_) {}
+  }
+
+  // Category request dialog.
+  // This currently collects the suggestion locally.
+  // Backend persistence and admin approval need a separate API endpoint.
+  Future<void> _showCategoryRequestDialog() async {
+    final controller = TextEditingController();
+
+    final category = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: FoodColors.cream,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Text(
+            'Request a new category',
+            style: displayFont(
+              size: 20,
+              weight: FontWeight.w700,
+            ),
+          ),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 60,
+            decoration: _decoration(
+              'Enter category name',
+              Icons.category_outlined,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: FoodColors.brown,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                final value = controller.text.trim();
+
+                if (value.length < 2) {
+                  return;
+                }
+
+                Navigator.pop(dialogContext, value);
+              },
+              child: const Text('Submit request'),
+            ),
+          ],
+        );
+      },
+    );
+
+    controller.dispose();
+
+    if (category == null || !mounted) return;
+
+    showFoodSnack(
+      context,
+      'Category request feature needs backend connection.',
+    );
   }
 
   Future<void> _pickPhotos() async {
     final room = _maxPhotos - _photos.length;
+
     if (room <= 0) {
-      showFoodSnack(context, 'You can add up to $_maxPhotos photos.');
+      showFoodSnack(
+        context,
+        'You can add up to $_maxPhotos photos.',
+      );
       return;
     }
-    final picked = await _picker.pickMultiImage(maxWidth: 1600, imageQuality: 82);
+
+    final picked = await _picker.pickMultiImage(
+      maxWidth: 1600,
+      imageQuality: 82,
+    );
+
     if (picked.isEmpty) return;
+
     final added = <_Photo>[];
+
     for (final file in picked.take(room)) {
-      added.add(_Photo(file, await file.readAsBytes()));
+      added.add(
+        _Photo(file, await file.readAsBytes()),
+      );
     }
+
     if (!mounted) return;
-    if (picked.length > room) showFoodSnack(context, 'Only $_maxPhotos photos can be added.');
+
+    if (picked.length > room) {
+      showFoodSnack(
+        context,
+        'Only $_maxPhotos photos can be added.',
+      );
+    }
+
     setState(() => _photos.addAll(added));
   }
 
@@ -147,26 +256,41 @@ class _AddFormState extends State<_AddForm> {
       maxWidth: 1800,
       imageQuality: 82,
     );
+
     if (file == null) return;
+
     final bytes = await file.readAsBytes();
-    if (mounted) setState(() => _menu = _Photo(file, bytes));
+
+    if (mounted) {
+      setState(() => _menu = _Photo(file, bytes));
+    }
   }
 
   Future<void> _pickLocation() async {
     final result = await Navigator.of(context).push<LatLng>(
-      MaterialPageRoute(builder: (_) => LocationPickerScreen(initial: _location)),
+      MaterialPageRoute(
+        builder: (_) => LocationPickerScreen(
+          initial: _location,
+        ),
+      ),
     );
-    if (result != null && mounted) setState(() => _location = result);
+
+    if (result != null && mounted) {
+      setState(() => _location = result);
+    }
   }
 
-  Map<String, dynamic> _body(List<String> imageUrls, String? menuUrl) {
+  Map<String, dynamic> _body(
+    List<String> imageUrls,
+    String? menuUrl,
+  ) {
     final email = _email.text.trim();
     final zomato = _zomato.text.trim();
     final swiggy = _swiggy.text.trim();
+
     return {
       'name': _name.text.trim(),
       'description': _description.text.trim(),
-      'cuisine': _cuisine.text.trim(),
       'category': _category,
       'lat': _location!.latitude,
       'lng': _location!.longitude,
@@ -182,32 +306,61 @@ class _AddFormState extends State<_AddForm> {
   }
 
   Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_location == null) {
-      setState(() => _error = 'Pick the restaurant location on the map.');
+    if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
+
+    if (_location == null) {
+      setState(() {
+        _error = 'Pick the restaurant location on the map.';
+      });
+      return;
+    }
+
     setState(() {
       _busy = true;
       _error = null;
       _status = null;
     });
+
     try {
-      final toUpload = [..._photos, if (_menu != null) _menu!];
+      final toUpload = [
+        ..._photos,
+        if (_menu != null) _menu!,
+      ];
+
       for (var i = 0; i < toUpload.length; i++) {
         final photo = toUpload[i];
+
         if (photo.url == null) {
-          setState(() => _status = 'Uploading photo ${i + 1} of ${toUpload.length}…');
-          photo.url = await uploadService.uploadImage(photo.file);
+          setState(() {
+            _status =
+                'Uploading photo ${i + 1} of ${toUpload.length}…';
+          });
+
+          photo.url = await uploadService.uploadImage(
+            photo.file,
+          );
         }
       }
-      setState(() => _status = 'Sending for review…');
+
+      setState(() {
+        _status = 'Sending for review…';
+      });
+
       final message = await submissionRepository.submit(
-        _body([for (final p in _photos) p.url!], _menu?.url),
+        _body(
+          [for (final p in _photos) p.url!],
+          _menu?.url,
+        ),
       );
-      if (mounted) setState(() => _sentMessage = message);
+
+      if (mounted) {
+        setState(() => _sentMessage = message);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
+
       setState(() {
         if (e.statusCode == 403) {
           _needsVerify = true;
@@ -216,8 +369,13 @@ class _AddFormState extends State<_AddForm> {
         }
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
+      if (mounted) {
+        setState(() {
+          _error = 'Something went wrong. Please try again.';
+        });
+      }
     }
+
     if (mounted) {
       setState(() {
         _busy = false;
@@ -227,9 +385,19 @@ class _AddFormState extends State<_AddForm> {
   }
 
   void _reset() {
-    for (final c in [_name, _cuisine, _description, _address, _phone, _hours, _email, _zomato, _swiggy]) {
+    for (final c in [
+      _name,
+      _description,
+      _address,
+      _phone,
+      _hours,
+      _email,
+      _zomato,
+      _swiggy,
+    ]) {
       c.clear();
     }
+
     setState(() {
       _category = 'Other';
       _location = null;
@@ -242,20 +410,32 @@ class _AddFormState extends State<_AddForm> {
 
   String? _optionalEmail(String? v) {
     final t = (v ?? '').trim();
+
     return t.isEmpty ? null : Validators.email(t);
   }
 
   String? _optionalUrl(String? v) {
     final t = (v ?? '').trim();
+
     if (t.isEmpty) return null;
+
     final uri = Uri.tryParse(t);
-    final ok = uri != null && (uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isNotEmpty;
+
+    final ok = uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+
     return ok ? null : 'Enter a link starting with https://';
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_sentMessage != null) return _Success(message: _sentMessage!, onAnother: _reset);
+    if (_sentMessage != null) {
+      return _Success(
+        message: _sentMessage!,
+        onAnother: _reset,
+      );
+    }
 
     return Column(
       children: [
@@ -272,52 +452,91 @@ class _AddFormState extends State<_AddForm> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_needsVerify) ...[
-                        VerifyEmailNotice(onVerified: () => setState(() => _needsVerify = false)),
+                        VerifyEmailNotice(
+                          onVerified: () {
+                            setState(() => _needsVerify = false);
+                          },
+                        ),
                         const SizedBox(height: 16),
                       ],
-                      _title('Photos', 'Up to $_maxPhotos. The first one is the cover.'),
+
+                      _title(
+                        'Photos',
+                        'Up to $_maxPhotos. The first one is the cover.',
+                      ),
+
                       _photoGrid(),
+
                       const SizedBox(height: 22),
+
                       _title('Basics'),
+
                       AppTextField(
                         label: 'Restaurant name',
                         icon: Icons.storefront_outlined,
                         controller: _name,
                         textInputAction: TextInputAction.next,
                         validator: (v) =>
-                            (v ?? '').trim().length < 2 ? 'Enter the restaurant name' : null,
+                            (v ?? '').trim().length < 2
+                                ? 'Enter the restaurant name'
+                                : null,
                       ),
+
                       const SizedBox(height: 12),
+
+                      // Category dropdown with category request option.
                       DropdownButtonFormField<String>(
-                        value: _categories.contains(_category) ? _category : 'Other',
+                        value: _categories.contains(_category)
+                            ? _category
+                            : 'Other',
                         isExpanded: true,
-                        icon: Icon(Icons.expand_more, color: FoodColors.espresso),
-                        decoration: _decoration('Category', Icons.category_outlined),
+                        icon: Icon(
+                          Icons.expand_more,
+                          color: FoodColors.espresso,
+                        ),
+                        decoration: _decoration(
+                          'Category',
+                          Icons.category_outlined,
+                        ),
                         borderRadius: BorderRadius.circular(16),
                         dropdownColor: FoodColors.cream,
                         items: [
-                          for (final c in _categories) DropdownMenuItem(value: c, child: Text(c)),
+                          for (final c in _categories)
+                            DropdownMenuItem(
+                              value: c,
+                              child: Text(c),
+                            ),
+                          const DropdownMenuItem(
+                            value: _requestCategory,
+                            child: Text(
+                              '+ Request a new category...',
+                            ),
+                          ),
                         ],
-                        onChanged: (v) => setState(() => _category = v ?? 'Other'),
+                        onChanged: (v) {
+                          if (v == _requestCategory) {
+                            _showCategoryRequestDialog();
+                          } else if (v != null) {
+                            setState(() => _category = v);
+                          }
+                        },
                       ),
+
                       const SizedBox(height: 12),
-                      AppTextField(
-                        label: 'Cuisine (e.g. Biryani, Italian)',
-                        icon: Icons.restaurant_outlined,
-                        controller: _cuisine,
-                        textInputAction: TextInputAction.next,
-                        validator: (v) =>
-                            (v ?? '').trim().isEmpty ? 'Enter the cuisine' : null,
-                      ),
-                      const SizedBox(height: 12),
+
+                      // Cuisine field removed.
+
                       AppTextField(
                         label: 'Description (optional)',
                         icon: Icons.notes_outlined,
                         controller: _description,
                         maxLines: 3,
                       ),
+
                       const SizedBox(height: 22),
+
                       _title('Location'),
+
                       AppTextField(
                         label: 'Address',
                         icon: Icons.place_outlined,
@@ -325,32 +544,49 @@ class _AddFormState extends State<_AddForm> {
                         maxLines: 2,
                         keyboardType: TextInputType.streetAddress,
                       ),
+
                       const SizedBox(height: 12),
+
                       SoftCard(
                         onTap: _pickLocation,
                         radius: 18,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 15,
+                        ),
                         child: Row(
                           children: [
                             Icon(
-                              _location == null ? Icons.add_location_alt_outlined : Icons.check_circle,
-                              color: _location == null ? FoodColors.espresso : FoodColors.success,
+                              _location == null
+                                  ? Icons.add_location_alt_outlined
+                                  : Icons.check_circle,
+                              color: _location == null
+                                  ? FoodColors.espresso
+                                  : FoodColors.success,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 _location == null
                                     ? 'Pick location on map'
-                                    : 'Location set  (${_location!.latitude.toStringAsFixed(4)}, ${_location!.longitude.toStringAsFixed(4)})',
-                                style: const TextStyle(fontWeight: FontWeight.w600),
+                                    : 'Location set (${_location!.latitude.toStringAsFixed(4)}, ${_location!.longitude.toStringAsFixed(4)})',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                            Icon(Icons.chevron_right, color: FoodColors.espresso),
+                            Icon(
+                              Icons.chevron_right,
+                              color: FoodColors.espresso,
+                            ),
                           ],
                         ),
                       ),
+
                       const SizedBox(height: 22),
+
                       _title('Details (optional)'),
+
                       AppTextField(
                         label: 'Phone (10 digits)',
                         icon: Icons.call_outlined,
@@ -358,19 +594,26 @@ class _AddFormState extends State<_AddForm> {
                         keyboardType: TextInputType.phone,
                         validator: (v) {
                           final t = (v ?? '').trim();
+
                           if (t.isEmpty) return null;
+
                           return RegExp(r'^\d{10}$').hasMatch(t)
                               ? null
                               : 'Phone number must be exactly 10 digits';
                         },
                       ),
+
                       const SizedBox(height: 12),
+
                       AppTextField(
-                        label: 'Opening hours (e.g. 11:00 AM – 11:00 PM)',
+                        label:
+                            'Opening hours (e.g. 11:00 AM – 11:00 PM)',
                         icon: Icons.schedule_outlined,
                         controller: _hours,
                       ),
+
                       const SizedBox(height: 14),
+
                       AppTextField(
                         label: 'Business email',
                         icon: Icons.mail_outline,
@@ -378,7 +621,9 @@ class _AddFormState extends State<_AddForm> {
                         keyboardType: TextInputType.emailAddress,
                         validator: _optionalEmail,
                       ),
+
                       const SizedBox(height: 12),
+
                       AppTextField(
                         label: 'Zomato link',
                         icon: Icons.link,
@@ -386,7 +631,9 @@ class _AddFormState extends State<_AddForm> {
                         keyboardType: TextInputType.url,
                         validator: _optionalUrl,
                       ),
+
                       const SizedBox(height: 12),
+
                       AppTextField(
                         label: 'Swiggy link',
                         icon: Icons.link,
@@ -394,29 +641,49 @@ class _AddFormState extends State<_AddForm> {
                         keyboardType: TextInputType.url,
                         validator: _optionalUrl,
                       ),
+
                       const SizedBox(height: 14),
+
                       _menuPicker(),
+
                       const SizedBox(height: 22),
+
                       if (_error != null) ...[
-                        MessageBox(text: _error!, isError: true),
+                        MessageBox(
+                          text: _error!,
+                          isError: true,
+                        ),
                         const SizedBox(height: 12),
                       ],
+
                       if (_status != null) ...[
                         Center(
-                          child: Text(_status!, style: TextStyle(color: FoodColors.mute)),
+                          child: Text(
+                            _status!,
+                            style: TextStyle(
+                              color: FoodColors.mute,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 10),
                       ],
+
                       FoodButton(
                         label: 'Submit for Review',
                         busy: _busy,
                         onPressed: _busy ? null : _submit,
                       ),
+
                       const SizedBox(height: 10),
+
                       Text(
                         'New places are checked by our team before they appear on Food Atlas.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: FoodColors.mute, fontSize: 12.5, height: 1.4),
+                        style: TextStyle(
+                          color: FoodColors.mute,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
                       ),
                     ],
                   ),
@@ -435,33 +702,65 @@ class _AddFormState extends State<_AddForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(text, style: displayFont(size: 20, weight: FontWeight.w700)),
+          Text(
+            text,
+            style: displayFont(
+              size: 20,
+              weight: FontWeight.w700,
+            ),
+          ),
           if (subtitle != null)
-            Text(subtitle, style: TextStyle(color: FoodColors.mute, fontSize: 12.5)),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color: FoodColors.mute,
+                fontSize: 12.5,
+              ),
+            ),
         ],
       ),
     );
   }
 
   InputDecoration _decoration(String hint, IconData icon) {
-    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: c, width: w),
-        );
+    OutlineInputBorder border(Color c, [double w = 1]) {
+      return OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(
+          color: c,
+          width: w,
+        ),
+      );
+    }
+
     return InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(color: FoodColors.mute, fontWeight: FontWeight.w500),
-      prefixIcon: Icon(icon, color: FoodColors.espresso, size: 21),
+      hintStyle: TextStyle(
+        color: FoodColors.mute,
+        fontWeight: FontWeight.w500,
+      ),
+      prefixIcon: Icon(
+        icon,
+        color: FoodColors.espresso,
+        size: 21,
+      ),
       filled: true,
       fillColor: FoodColors.cream,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 16,
+      ),
       border: border(FoodColors.line),
       enabledBorder: border(FoodColors.line),
       focusedBorder: border(FoodColors.brown, 1.6),
     );
   }
 
-  Widget _thumb(Uint8List bytes, VoidCallback onRemove, {bool cover = false}) {
+  Widget _thumb(
+    Uint8List bytes,
+    VoidCallback onRemove, {
+    bool cover = false,
+  }) {
     return SizedBox(
       width: 88,
       height: 88,
@@ -470,22 +769,36 @@ class _AddFormState extends State<_AddForm> {
           Positioned.fill(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: Image.memory(bytes, fit: BoxFit.cover),
+              child: Image.memory(
+                bytes,
+                fit: BoxFit.cover,
+              ),
             ),
           ),
+
           if (cover)
             Positioned(
               left: 6,
               bottom: 6,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 2,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.o(0.55),
                   borderRadius: BorderRadius.circular(99),
                 ),
-                child: const Text('Cover', style: TextStyle(color: Colors.white, fontSize: 10.5)),
+                child: const Text(
+                  'Cover',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                  ),
+                ),
               ),
             ),
+
           Positioned(
             top: 4,
             right: 4,
@@ -494,8 +807,15 @@ class _AddFormState extends State<_AddForm> {
               child: Container(
                 width: 22,
                 height: 22,
-                decoration: BoxDecoration(color: Colors.black.o(0.6), shape: BoxShape.circle),
-                child: const Icon(Icons.close, size: 14, color: Colors.white),
+                decoration: BoxDecoration(
+                  color: Colors.black.o(0.6),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.close,
+                  size: 14,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),
@@ -510,7 +830,12 @@ class _AddFormState extends State<_AddForm> {
       runSpacing: 10,
       children: [
         for (var i = 0; i < _photos.length; i++)
-          _thumb(_photos[i].bytes, () => setState(() => _photos.removeAt(i)), cover: i == 0),
+          _thumb(
+            _photos[i].bytes,
+            () => setState(() => _photos.removeAt(i)),
+            cover: i == 0,
+          ),
+
         if (_photos.length < _maxPhotos)
           SizedBox(
             width: 88,
@@ -521,9 +846,18 @@ class _AddFormState extends State<_AddForm> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.add_photo_alternate_outlined, color: FoodColors.brown),
-                    SizedBox(height: 4),
-                    Text('Add', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    Icon(
+                      Icons.add_photo_alternate_outlined,
+                      color: FoodColors.brown,
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Add',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -535,25 +869,43 @@ class _AddFormState extends State<_AddForm> {
 
   Widget _menuPicker() {
     final menu = _menu;
+
     if (menu != null) {
       return Row(
         children: [
-          _thumb(menu.bytes, () => setState(() => _menu = null)),
+          _thumb(
+            menu.bytes,
+            () => setState(() => _menu = null),
+          ),
           const SizedBox(width: 12),
-          const Expanded(child: Text('Menu photo added', style: TextStyle(fontWeight: FontWeight.w600))),
+          const Expanded(
+            child: Text(
+              'Menu photo added',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ],
       );
     }
+
     return OutlinedButton.icon(
       onPressed: _busy ? null : _pickMenu,
-      icon: const Icon(Icons.menu_book_outlined, size: 19),
+      icon: const Icon(
+        Icons.menu_book_outlined,
+        size: 19,
+      ),
       label: const Text('Add a menu photo (optional)'),
     );
   }
 }
 
 class _Success extends StatelessWidget {
-  const _Success({required this.message, required this.onAnother});
+  const _Success({
+    required this.message,
+    required this.onAnother,
+  });
 
   final String message;
   final VoidCallback onAnother;
@@ -570,23 +922,42 @@ class _Success extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.check_circle_rounded, size: 64, color: FoodColors.success),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 64,
+                    color: FoodColors.success,
+                  ),
                   const SizedBox(height: 16),
-                  Text('Sent for review', style: displayFont(size: 26, weight: FontWeight.w700)),
+                  Text(
+                    'Sent for review',
+                    style: displayFont(
+                      size: 26,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   Text(
                     message,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: FoodColors.mute, height: 1.5),
+                    style: TextStyle(
+                      color: FoodColors.mute,
+                      height: 1.5,
+                    ),
                   ),
                   const SizedBox(height: 26),
                   FoodButton(
                     label: 'View my contributions',
-                    onPressed: () => Navigator.of(context)
-                        .pushReplacementNamed(AppRoutes.myContributions),
+                    onPressed: () {
+                      Navigator.of(context).pushReplacementNamed(
+                        AppRoutes.myContributions,
+                      );
+                    },
                   ),
                   const SizedBox(height: 12),
-                  OutlinedButton(onPressed: onAnother, child: const Text('Add another place')),
+                  OutlinedButton(
+                    onPressed: onAnother,
+                    child: const Text('Add another place'),
+                  ),
                 ],
               ),
             ),

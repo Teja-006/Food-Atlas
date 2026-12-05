@@ -22,7 +22,7 @@ mine_router = APIRouter(prefix="/api/reviews", tags=["reviews"])
 class ReviewIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    rating: int = Field(ge=1, le=5)
+    rating: float = Field(ge=1, le=5)
     comment: str = Field("", max_length=1000)
 
     @field_validator("comment")

@@ -116,7 +116,7 @@ def public_doc(sub: dict) -> dict:
     if doc.get("image") and str(doc["image"]) not in photos:
         photos.append(str(doc["image"]))
     doc["images"] = photos[:5]
-    doc.update(rating=0, review_count=0, created_at=t, updated_at=t, submission_id=str(sub["_id"]))
+    doc.update(rating=0.0, review_count=0, created_at=t, updated_at=t, submission_id=str(sub["_id"]))
     return doc
 
 

@@ -29,18 +29,35 @@ class SubmissionIn(BaseModel):
     # Photos are uploaded through POST /api/uploads/images, which returns these URLs.
     images: list[str] = Field(default_factory=list, max_length=5)
     image: HttpUrl | None = None  # legacy single photo; merged into `images`
+    # Restaurant ordering and menu details
+    business_email: str = Field("", max_length=254)
+    zomato_url: HttpUrl | None = None
+    swiggy_url: HttpUrl | None = None
+    menu_image: HttpUrl | None = None
 
     @model_validator(mode="after")
     def _photos_from_our_storage(self):
         urls = list(self.images)
+
         if self.image and str(self.image) not in urls:
             urls.append(str(self.image))
+
         if len(urls) > 5:
             raise ValueError("at most 5 photos")
+
         prefix = get_settings().cloudinary_url_prefix
+
+    # Validate restaurant photos
         for url in urls:
             if prefix and not url.startswith(prefix):
                 raise ValueError("photos must be uploaded through Food Atlas")
+
+    # Validate menu image separately (not counted among restaurant photos)
+        if self.menu_image:
+            menu_url = str(self.menu_image)
+            if prefix and not menu_url.startswith(prefix):
+                raise ValueError("menu photo must be uploaded through Food Atlas")
+
         self.images = urls
         return self
 

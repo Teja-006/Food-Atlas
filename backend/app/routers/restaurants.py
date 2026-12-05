@@ -30,9 +30,10 @@ def _contains(text: str) -> dict:
 # created before the review workflow still carry an `added_by` user id; it is not listed here.
 PUBLIC_FIELDS = (
     "name", "description", "cuisine", "category", "address", "phone", "hours",
-    "price_range", "image", "images", "rating", "review_count", "created_at", "updated_at",
+    "price_range", "image", "images", "rating", "review_count",
+    "business_email", "zomato_url", "swiggy_url", "menu_image",
+    "created_at", "updated_at",
 )
-
 
 def _serialize(doc: dict) -> dict:
     lng, lat = doc["location"]["coordinates"]
