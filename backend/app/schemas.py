@@ -1,6 +1,5 @@
 
 import re
-from typing import Literal
 
 from pydantic import (
     BaseModel,
@@ -35,8 +34,6 @@ class SubmissionIn(BaseModel):
     phone: str = Field("", max_length=30)
     hours: str = Field("", max_length=60)
 
-    #price_range: Literal["₹", "₹₹", "₹₹₹", "₹₹₹₹"] | None = None
-
     # Restaurant photos
     images: list[str] = Field(default_factory=list, max_length=5)
     image: HttpUrl | None = None
@@ -64,12 +61,18 @@ class SubmissionIn(BaseModel):
     @classmethod
     def _validate_categories(cls, values):
         cleaned = []
+
         for value in values:
             value = value.strip()
+
             if not value:
                 continue
+
             if len(value) > 60:
-                raise ValueError("category must be at most 60 characters")
+                raise ValueError(
+                    "category must be at most 60 characters"
+                )
+
             if value not in cleaned:
                 cleaned.append(value)
 
@@ -98,6 +101,7 @@ class SubmissionIn(BaseModel):
 
         if self.menu_image:
             menu_url = str(self.menu_image)
+
             if prefix and not menu_url.startswith(prefix):
                 raise ValueError(
                     "menu photo must be uploaded through Food Atlas"
@@ -127,4 +131,19 @@ class SubmissionIn(BaseModel):
             raise ValueError(
                 "phone may only contain digits, spaces and + - ( ) ."
             )
+        return value
+
+
+class RejectIn(BaseModel):
+    """Admin rejection request."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    reason: str = Field(min_length=3, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def _no_control_chars(cls, value: str) -> str:
+        if _CONTROL_CHARS.search(value):
+            raise ValueError("contains invalid characters")
         return value
