@@ -29,7 +29,7 @@ def _contains(text: str) -> dict:
 # a few") means a field added to the database later cannot leak by accident. Older records
 # created before the review workflow still carry an `added_by` user id; it is not listed here.
 PUBLIC_FIELDS = (
-    "name", "description", "cuisine", "category", "address", "phone", "hours",
+    "name", "description", "category", "address", "phone", "hours",
     "price_range", "image", "images", "rating", "review_count",
     "business_email", "zomato_url", "swiggy_url", "menu_image",
     "created_at", "updated_at",
@@ -49,7 +49,6 @@ def _serialize(doc: dict) -> dict:
 def list_restaurants(
     q: str | None = Query(None, max_length=100),
     category: str | None = Query(None, max_length=60),
-    cuisine: str | None = Query(None, max_length=60),
     min_rating: float = Query(0, ge=0, le=5),
     lat: float | None = Query(None, ge=-90, le=90),
     lng: float | None = Query(None, ge=-180, le=180),
@@ -61,13 +60,11 @@ def list_restaurants(
     query: dict = {}
     if category and category.lower() != "all":
         query["category"] = {"$regex": f"^{re.escape(category)}$", "$options": "i"}
-    if cuisine:
-        query["cuisine"] = _contains(cuisine)
     if min_rating:
         query["rating"] = {"$gte": min_rating}
     if q:
         query["$or"] = [
-            {f: _contains(q)} for f in ("name", "description", "cuisine", "address", "category")
+            {f: _contains(q)} for f in ("name", "description", "address", "category")
         ]
     if lat is not None and lng is not None:
         query["location"] = {

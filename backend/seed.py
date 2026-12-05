@@ -35,9 +35,7 @@ def build_doc(row: dict) -> dict | None:
     if not name or (lat == 0 and lng == 0):
         return None
 
-    cuisine = tidy(clean(row.get("cuisine")))
-    # The old export had a misspelled "catergory" column; use it as a fallback.
-    category = clean(row.get("category")) or clean(row.get("catergory")) or cuisine.split(",")[0]
+    category = clean(row.get("category")) or clean(row.get("catergory")) or "Other"
     images = []
     for url in (clean(row.get("image")), clean(row.get("Images"))):
         if url and url not in images:
@@ -46,7 +44,6 @@ def build_doc(row: dict) -> dict | None:
     return {
         "name": name,
         "description": clean(row.get("description")),
-        "cuisine": cuisine or "Other",
         "category": tidy(category.strip()) or "Other",
         "location": {"type": "Point", "coordinates": [lng, lat]},
         "address": clean(row.get("address")),
