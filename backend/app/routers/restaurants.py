@@ -86,14 +86,27 @@ def list_restaurants(
 
 
 # Declared before "/{restaurant_id}" so it isn't treated as an id.
+
 @router.get("/categories")
 def categories():
     pipeline = [
-        {"$match": {"category": {"$nin": [None, ""]}}},
-        {"$group": {"_id": "$category", "count": {"$sum": 1}}},
+        {"$match": {"category": {"$exists": True, "$nin": [None, ""]}}},
+        {"$unwind": "$category"},
+        {"$match": {"category": {"$type": "string", "$ne": ""}}},
+        {
+            "$group": {
+                "_id": "$category",
+                "count": {"$sum": 1},
+            }
+        },
         {"$sort": {"count": -1, "_id": 1}},
     ]
-    return [{"name": d["_id"], "count": d["count"]} for d in restaurants.aggregate(pipeline)]
+
+    return [
+        {"name": d["_id"], "count": d["count"]}
+        for d in restaurants.aggregate(pipeline)
+    ]
+
 
 
 @router.get("/{restaurant_id}")

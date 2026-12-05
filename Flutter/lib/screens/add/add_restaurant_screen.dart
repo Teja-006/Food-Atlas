@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
-
+import '../../widgets/notice_panel.dart';
 import '../../core/api/api_client.dart';
 import '../../core/app_services.dart';
 import '../../core/routes.dart';
@@ -13,9 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/validators.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/dashed_box.dart';
-import '../../widgets/filter_pill.dart';
 import '../../widgets/form_parts.dart';
-import '../../widgets/notice_panel.dart';
 import '../../widgets/screen_header.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/soft_card.dart';
@@ -42,7 +40,9 @@ class AddRestaurantScreen extends StatelessWidget {
           stream: FirebaseAuth.instance.authStateChanges(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: CircularProgressIndicator(),
+              );
             }
 
             if (snapshot.data == null) {
@@ -77,8 +77,7 @@ class _AddForm extends StatefulWidget {
 }
 
 class _AddFormState extends State<_AddForm> {
-  static const _maxPhotos = 5;
-  static const _requestCategory = '__request_new_category__';
+  static const int _maxPhotos = 5;
 
   final _formKey = GlobalKey<FormState>();
   final _picker = ImagePicker();
@@ -92,7 +91,8 @@ class _AddFormState extends State<_AddForm> {
   final _zomato = TextEditingController();
   final _swiggy = TextEditingController();
 
-  String _category = 'Other';
+  final Set<String> _selectedCategories = {'Other'};
+
   LatLng? _location;
 
   final List<_Photo> _photos = [];
@@ -109,46 +109,69 @@ class _AddFormState extends State<_AddForm> {
   @override
   void initState() {
     super.initState();
+
     _needsVerify =
         !(FirebaseAuth.instance.currentUser?.emailVerified ?? false);
+
     _loadCategories();
   }
 
   @override
   void dispose() {
-    for (final c in [
-      _name,
-      _description,
-      _address,
-      _phone,
-      _hours,
-      _email,
-      _zomato,
-      _swiggy,
-    ]) {
-      c.dispose();
-    }
+    _name.dispose();
+    _description.dispose();
+    _address.dispose();
+    _phone.dispose();
+    _hours.dispose();
+    _email.dispose();
+    _zomato.dispose();
+    _swiggy.dispose();
+
     super.dispose();
   }
 
+  // Load available categories from the backend.
   Future<void> _loadCategories() async {
     try {
       final list = await restaurantRepository.categories();
-      final names = list.map((c) => c.name).toList();
+
+      final names = list
+          .map((category) => category.name.trim())
+          .where((name) => name.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
 
       if (!names.contains('Other')) {
         names.add('Other');
       }
 
-      if (mounted) {
-        setState(() => _categories = names);
-      }
-    } catch (_) {}
+      if (!mounted) return;
+
+      setState(() {
+        _categories = names;
+
+        _selectedCategories.removeWhere(
+          (category) => !names.contains(category),
+        );
+
+        if (_selectedCategories.isEmpty) {
+          _selectedCategories.add('Other');
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _categories = const ['Other'];
+      });
+
+      debugPrint('Failed to load categories: $e');
+    }
   }
 
   // Category request dialog.
-  // This currently collects the suggestion locally.
-  // Backend persistence and admin approval need a separate API endpoint.
+  // Requests are not persisted until a backend endpoint is implemented.
   Future<void> _showCategoryRequestDialog() async {
     final controller = TextEditingController();
 
@@ -178,7 +201,9 @@ class _AddFormState extends State<_AddForm> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
               child: const Text('Cancel'),
             ),
             ElevatedButton(
@@ -189,9 +214,7 @@ class _AddFormState extends State<_AddForm> {
               onPressed: () {
                 final value = controller.text.trim();
 
-                if (value.length < 2) {
-                  return;
-                }
+                if (value.length < 2) return;
 
                 Navigator.pop(dialogContext, value);
               },
@@ -212,6 +235,7 @@ class _AddFormState extends State<_AddForm> {
     );
   }
 
+  // Pick restaurant photos.
   Future<void> _pickPhotos() async {
     final room = _maxPhotos - _photos.length;
 
@@ -234,7 +258,10 @@ class _AddFormState extends State<_AddForm> {
 
     for (final file in picked.take(room)) {
       added.add(
-        _Photo(file, await file.readAsBytes()),
+        _Photo(
+          file,
+          await file.readAsBytes(),
+        ),
       );
     }
 
@@ -247,9 +274,12 @@ class _AddFormState extends State<_AddForm> {
       );
     }
 
-    setState(() => _photos.addAll(added));
+    setState(() {
+      _photos.addAll(added);
+    });
   }
 
+  // Pick menu image.
   Future<void> _pickMenu() async {
     final file = await _picker.pickImage(
       source: ImageSource.gallery,
@@ -261,11 +291,14 @@ class _AddFormState extends State<_AddForm> {
 
     final bytes = await file.readAsBytes();
 
-    if (mounted) {
-      setState(() => _menu = _Photo(file, bytes));
-    }
+    if (!mounted) return;
+
+    setState(() {
+      _menu = _Photo(file, bytes);
+    });
   }
 
+  // Pick restaurant location.
   Future<void> _pickLocation() async {
     final result = await Navigator.of(context).push<LatLng>(
       MaterialPageRoute(
@@ -276,10 +309,13 @@ class _AddFormState extends State<_AddForm> {
     );
 
     if (result != null && mounted) {
-      setState(() => _location = result);
+      setState(() {
+        _location = result;
+      });
     }
   }
 
+  // Build submission body.
   Map<String, dynamic> _body(
     List<String> imageUrls,
     String? menuUrl,
@@ -291,13 +327,17 @@ class _AddFormState extends State<_AddForm> {
     return {
       'name': _name.text.trim(),
       'description': _description.text.trim(),
-      'category': _category,
+
+      // Multiple categories are sent as an array.
+      'category': _selectedCategories.toList(),
+
       'lat': _location!.latitude,
       'lng': _location!.longitude,
       'address': _address.text.trim(),
       'phone': _phone.text.trim(),
       'hours': _hours.text.trim(),
       'images': imageUrls,
+
       if (menuUrl != null) 'menu_image': menuUrl,
       if (email.isNotEmpty) 'business_email': email,
       if (zomato.isNotEmpty) 'zomato_url': zomato,
@@ -305,8 +345,16 @@ class _AddFormState extends State<_AddForm> {
     };
   }
 
+  // Submit restaurant.
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    if (_selectedCategories.isEmpty) {
+      setState(() {
+        _error = 'Select at least one category.';
+      });
       return;
     }
 
@@ -350,14 +398,18 @@ class _AddFormState extends State<_AddForm> {
 
       final message = await submissionRepository.submit(
         _body(
-          [for (final p in _photos) p.url!],
+          [
+            for (final photo in _photos) photo.url!,
+          ],
           _menu?.url,
         ),
       );
 
-      if (mounted) {
-        setState(() => _sentMessage = message);
-      }
+      if (!mounted) return;
+
+      setState(() {
+        _sentMessage = message;
+      });
     } on ApiException catch (e) {
       if (!mounted) return;
 
@@ -368,64 +420,67 @@ class _AddFormState extends State<_AddForm> {
           _error = e.message;
         }
       });
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _error = 'Something went wrong. Please try again.';
-        });
-      }
-    }
+    } catch (e) {
+      if (!mounted) return;
 
-    if (mounted) {
       setState(() {
-        _busy = false;
-        _status = null;
+        _error = 'Something went wrong. Please try again.';
       });
-    }
-  }
 
-  void _reset() {
-    for (final c in [
-      _name,
-      _description,
-      _address,
-      _phone,
-      _hours,
-      _email,
-      _zomato,
-      _swiggy,
-    ]) {
-      c.clear();
+      debugPrint('Restaurant submission error: $e');
     }
+
+    if (!mounted) return;
 
     setState(() {
-      _category = 'Other';
+      _busy = false;
+      _status = null;
+    });
+  }
+
+  // Reset form after successful submission.
+  void _reset() {
+    _name.clear();
+    _description.clear();
+    _address.clear();
+    _phone.clear();
+    _hours.clear();
+    _email.clear();
+    _zomato.clear();
+    _swiggy.clear();
+
+    setState(() {
+      _selectedCategories
+        ..clear()
+        ..add('Other');
+
       _location = null;
       _photos.clear();
       _menu = null;
       _sentMessage = null;
       _error = null;
+      _status = null;
     });
   }
 
-  String? _optionalEmail(String? v) {
-    final t = (v ?? '').trim();
+  String? _optionalEmail(String? value) {
+    final text = (value ?? '').trim();
 
-    return t.isEmpty ? null : Validators.email(t);
+    return text.isEmpty ? null : Validators.email(text);
   }
 
-  String? _optionalUrl(String? v) {
-    final t = (v ?? '').trim();
+  String? _optionalUrl(String? value) {
+    final text = (value ?? '').trim();
 
-    if (t.isEmpty) return null;
+    if (text.isEmpty) return null;
 
-    final uri = Uri.tryParse(t);
+    final uri = Uri.tryParse(text);
 
-    final ok = uri != null &&
+    final valid = uri != null &&
         (uri.scheme == 'http' || uri.scheme == 'https') &&
         uri.host.isNotEmpty;
 
-    return ok ? null : 'Enter a link starting with https://';
+    return valid ? null : 'Enter a link starting with https://';
   }
 
   @override
@@ -439,7 +494,9 @@ class _AddFormState extends State<_AddForm> {
 
     return Column(
       children: [
-        const ScreenHeader(title: 'Add a Restaurant'),
+        const ScreenHeader(
+          title: 'Add a Restaurant',
+        ),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -454,7 +511,9 @@ class _AddFormState extends State<_AddForm> {
                       if (_needsVerify) ...[
                         VerifyEmailNotice(
                           onVerified: () {
-                            setState(() => _needsVerify = false);
+                            setState(() {
+                              _needsVerify = false;
+                            });
                           },
                         ),
                         const SizedBox(height: 16),
@@ -476,51 +535,16 @@ class _AddFormState extends State<_AddForm> {
                         icon: Icons.storefront_outlined,
                         controller: _name,
                         textInputAction: TextInputAction.next,
-                        validator: (v) =>
-                            (v ?? '').trim().length < 2
-                                ? 'Enter the restaurant name'
-                                : null,
+                        validator: (value) {
+                          return (value ?? '').trim().length < 2
+                              ? 'Enter the restaurant name'
+                              : null;
+                        },
                       ),
 
                       const SizedBox(height: 12),
 
-                      // Category dropdown with category request option.
-                      DropdownButtonFormField<String>(
-                        value: _categories.contains(_category)
-                            ? _category
-                            : 'Other',
-                        isExpanded: true,
-                        icon: Icon(
-                          Icons.expand_more,
-                          color: FoodColors.espresso,
-                        ),
-                        decoration: _decoration(
-                          'Category',
-                          Icons.category_outlined,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        dropdownColor: FoodColors.cream,
-                        items: [
-                          for (final c in _categories)
-                            DropdownMenuItem(
-                              value: c,
-                              child: Text(c),
-                            ),
-                          const DropdownMenuItem(
-                            value: _requestCategory,
-                            child: Text(
-                              '+ Request a new category...',
-                            ),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v == _requestCategory) {
-                            _showCategoryRequestDialog();
-                          } else if (v != null) {
-                            setState(() => _category = v);
-                          }
-                        },
-                      ),
+                      _categorySelector(),
 
                       const SizedBox(height: 12),
 
@@ -548,7 +572,7 @@ class _AddFormState extends State<_AddForm> {
                       const SizedBox(height: 12),
 
                       SoftCard(
-                        onTap: _pickLocation,
+                        onTap: _busy ? null : _pickLocation,
                         radius: 18,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
@@ -592,12 +616,12 @@ class _AddFormState extends State<_AddForm> {
                         icon: Icons.call_outlined,
                         controller: _phone,
                         keyboardType: TextInputType.phone,
-                        validator: (v) {
-                          final t = (v ?? '').trim();
+                        validator: (value) {
+                          final text = (value ?? '').trim();
 
-                          if (t.isEmpty) return null;
+                          if (text.isEmpty) return null;
 
-                          return RegExp(r'^\d{10}$').hasMatch(t)
+                          return RegExp(r'^\d{10}$').hasMatch(text)
                               ? null
                               : 'Phone number must be exactly 10 digits';
                         },
@@ -696,6 +720,88 @@ class _AddFormState extends State<_AddForm> {
     );
   }
 
+  // Multi-select category chips.
+  Widget _categorySelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Categories',
+          style: displayFont(
+            size: 16,
+            weight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          'Select all categories that describe this restaurant.',
+          style: TextStyle(
+            color: FoodColors.mute,
+            fontSize: 12.5,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: FoodColors.cream,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: FoodColors.line,
+            ),
+          ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final category in _categories)
+                FilterChip(
+                  label: Text(category),
+                  selected: _selectedCategories.contains(category),
+                  onSelected: _busy
+                      ? null
+                      : (selected) {
+                          setState(() {
+                            if (selected) {
+                              _selectedCategories.add(category);
+                            } else {
+                              _selectedCategories.remove(category);
+                            }
+                          });
+                        },
+                  selectedColor:
+                      FoodColors.brown.withOpacity(0.16),
+                  checkmarkColor: FoodColors.brown,
+                  labelStyle: TextStyle(
+                    color: _selectedCategories.contains(category)
+                        ? FoodColors.brown
+                        : FoodColors.espresso,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  side: BorderSide(
+                    color: FoodColors.line,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                ),
+              ActionChip(
+                label: const Text('+ Request a new category'),
+                onPressed:
+                    _busy ? null : _showCategoryRequestDialog,
+                backgroundColor: FoodColors.cream,
+                side: BorderSide(
+                  color: FoodColors.line,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _title(String text, [String? subtitle]) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -722,13 +828,19 @@ class _AddFormState extends State<_AddForm> {
     );
   }
 
-  InputDecoration _decoration(String hint, IconData icon) {
-    OutlineInputBorder border(Color c, [double w = 1]) {
+  InputDecoration _decoration(
+    String hint,
+    IconData icon,
+  ) {
+    OutlineInputBorder border(
+      Color color, [
+      double width = 1,
+    ]) {
       return OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide(
-          color: c,
-          width: w,
+          color: color,
+          width: width,
         ),
       );
     }
@@ -832,7 +944,11 @@ class _AddFormState extends State<_AddForm> {
         for (var i = 0; i < _photos.length; i++)
           _thumb(
             _photos[i].bytes,
-            () => setState(() => _photos.removeAt(i)),
+            () {
+              setState(() {
+                _photos.removeAt(i);
+              });
+            },
             cover: i == 0,
           ),
 
@@ -875,7 +991,11 @@ class _AddFormState extends State<_AddForm> {
         children: [
           _thumb(
             menu.bytes,
-            () => setState(() => _menu = null),
+            () {
+              setState(() {
+                _menu = null;
+              });
+            },
           ),
           const SizedBox(width: 12),
           const Expanded(
@@ -914,7 +1034,9 @@ class _Success extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const ScreenHeader(title: 'Add a Restaurant'),
+        const ScreenHeader(
+          title: 'Add a Restaurant',
+        ),
         Expanded(
           child: Center(
             child: Padding(
