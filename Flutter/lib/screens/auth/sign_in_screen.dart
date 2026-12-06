@@ -136,7 +136,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Center(child: FoodLogo(size: 44)),
+                          const Center(child: FoodLogo(size: 44, showPin: false)),
                           const SizedBox(height: 28),
                           Text(
                             'Welcome Back',

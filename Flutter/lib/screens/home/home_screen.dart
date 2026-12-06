@@ -184,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Row(
                   children: [
-                    const FoodWordmark(size: 30),
+                    const FoodLogo(size: 40, showPin: false),
                     const Spacer(),
                     IconButton(
                       tooltip: 'Notifications',
