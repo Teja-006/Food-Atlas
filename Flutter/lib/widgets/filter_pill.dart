@@ -21,7 +21,9 @@ class FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : FoodColors.espresso;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = dark ? FoodColors.darkAccent : FoodColors.brown;
+    final fg = selected ? Colors.white : (dark ? FoodColors.darkText : FoodColors.espresso);
     return Semantics(
       button: true,
       selected: selected,
@@ -33,9 +35,9 @@ class FilterPill extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? FoodColors.brown : FoodColors.cream,
+            color: selected ? accent : (dark ? FoodColors.darkCard : FoodColors.cream),
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: selected ? FoodColors.brown : FoodColors.line),
+            border: Border.all(color: selected ? accent : (dark ? FoodColors.darkLine : FoodColors.line)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

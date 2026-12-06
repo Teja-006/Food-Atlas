@@ -141,7 +141,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
     }
     // The user moved or zoomed the map: load what is visible now.
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () {
+    _debounce = Timer(Duration(milliseconds: 350), () {
       if (!mounted) return;
       _viewMode = true;
       _fetchView();
@@ -228,8 +228,8 @@ class _NearbyScreenState extends State<NearbyScreen> {
           circleId: const CircleId('two-km'),
           center: _origin,
           radius: _radiusKm * 1000,
-          fillColor: FoodColors.brown.o(0.08),
-          strokeColor: FoodColors.brown.o(0.55),
+          fillColor: context.foodPrimary.o(0.08),
+          strokeColor: context.foodPrimary.o(0.55),
           strokeWidth: 2,
         ),
       };
@@ -269,10 +269,10 @@ class _NearbyScreenState extends State<NearbyScreen> {
             height: 38,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.symmetric(horizontal: 20),
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: EdgeInsets.only(right: 8),
                   child: FilterPill(
                     label: 'All',
                     selected: _category.isEmpty,
@@ -281,7 +281,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
                 ),
                 for (final c in _categories)
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: EdgeInsets.only(right: 8),
                     child: FilterPill(
                       label: c.name,
                       selected: _category == c.name,
@@ -291,18 +291,18 @@ class _NearbyScreenState extends State<NearbyScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.symmetric(horizontal: 20),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
                 _countText,
-                style: const TextStyle(color: FoodColors.mute, fontSize: 13),
+                style: TextStyle(color: context.foodMuted, fontSize: 13),
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Expanded(child: _body()),
         ],
       ),
@@ -320,7 +320,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
     final selected = _selected;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(26),
         child: Stack(
@@ -345,18 +345,18 @@ class _NearbyScreenState extends State<NearbyScreen> {
               right: 14,
               bottom: selected == null ? 14 : 112,
               child: Material(
-                color: FoodColors.cream,
-                shape: const CircleBorder(),
+                color: context.foodCard,
+                shape: CircleBorder(),
                 elevation: 3,
                 child: IconButton(
                   tooltip: _usingFallback ? 'Back to central Hyderabad' : 'Back to my location',
-                  icon: const Icon(Icons.my_location, color: FoodColors.brown),
+                  icon: Icon(Icons.my_location, color: context.foodPrimary),
                   onPressed: _showCircle,
                 ),
               ),
             ),
             if (_loading && _items.isNotEmpty)
-              const Positioned(
+              Positioned(
                 top: 12,
                 right: 12,
                 child: SizedBox(
@@ -371,13 +371,13 @@ class _NearbyScreenState extends State<NearbyScreen> {
                 right: 24,
                 top: 40,
                 child: Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: FoodColors.cream,
+                    color: context.foodCard,
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: FoodShadows.soft,
                   ),
-                  child: const Text(
+                  child: Text(
                     'No places here yet. Zoom out, or add one with the + button.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontWeight: FontWeight.w600),
@@ -409,9 +409,9 @@ class _SelectedCard extends StatelessWidget {
     return GestureDetector(
       onTap: () => Navigator.of(context).pushNamed(AppRoutes.restaurantPath(r.id)),
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: FoodColors.cream,
+          color: context.foodCard,
           borderRadius: BorderRadius.circular(22),
           boxShadow: FoodShadows.lifted,
         ),
@@ -421,7 +421,7 @@ class _SelectedCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               child: SizedBox(width: 64, height: 64, child: RestaurantImage(url: r.heroImage)),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -431,48 +431,48 @@ class _SelectedCard extends StatelessWidget {
                     r.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.star_rounded,
                         size: 16,
-                        color: FoodColors.caramel,
+                        color: context.foodAccent,
                       ),
-                      const SizedBox(width: 4),
+                      SizedBox(width: 4),
                       Text(
                         r.rating > 0 ? r.rating.toStringAsFixed(1) : 'New',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       if (r.reviewCount > 0) ...[
-                        const SizedBox(width: 5),
+                        SizedBox(width: 5),
                         Text(
                           '(${r.reviewCount} reviews)',
-                          style: const TextStyle(
-                            color: FoodColors.mute,
+                          style: TextStyle(
+                            color: context.foodMuted,
                             fontSize: 12,
                           ),
                         ),
                       ],
                     ],
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     joinDistinct([r.cuisine, r.category]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: FoodColors.mute, fontSize: 12.5),
+                    style: TextStyle(color: context.foodMuted, fontSize: 12.5),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward, size: 20, color: FoodColors.espresso),
+            Icon(Icons.arrow_forward, size: 20, color: context.foodText),
           ],
         ),
       ),

@@ -40,11 +40,11 @@ class AddRestaurantScreen extends StatelessWidget {
           stream: FirebaseAuth.instance.authStateChanges(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return Center(child: CircularProgressIndicator());
             }
 
             if (snapshot.data == null) {
-              return const Column(
+              return Column(
                 children: [
                   ScreenHeader(title: 'Add a Restaurant'),
                   Expanded(
@@ -382,10 +382,10 @@ class _AddFormState extends State<_AddForm> {
         const ScreenHeader(title: 'Add a Restaurant'),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 24),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
+                constraints: BoxConstraints(maxWidth: 440),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -397,7 +397,7 @@ class _AddFormState extends State<_AddForm> {
                             setState(() => _needsVerify = false);
                           },
                         ),
-                        const SizedBox(height: 16),
+                        SizedBox(height: 16),
                       ],
 
                       _title(
@@ -407,7 +407,7 @@ class _AddFormState extends State<_AddForm> {
 
                       _photoGrid(),
 
-                      const SizedBox(height: 22),
+                      SizedBox(height: 22),
 
                       _title('Basics'),
 
@@ -422,11 +422,11 @@ class _AddFormState extends State<_AddForm> {
                                 : null,
                       ),
 
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
 
                       _categorySelector(),
 
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
 
                       AppTextField(
                         label: 'Description (optional)',
@@ -435,7 +435,7 @@ class _AddFormState extends State<_AddForm> {
                         maxLines: 3,
                       ),
 
-                      const SizedBox(height: 22),
+                      SizedBox(height: 22),
 
                       _title('Location'),
 
@@ -447,12 +447,12 @@ class _AddFormState extends State<_AddForm> {
                         keyboardType: TextInputType.streetAddress,
                       ),
 
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
 
                       SoftCard(
                         onTap: _pickLocation,
                         radius: 18,
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 15,
                         ),
@@ -463,29 +463,29 @@ class _AddFormState extends State<_AddForm> {
                                   ? Icons.add_location_alt_outlined
                                   : Icons.check_circle,
                               color: _location == null
-                                  ? FoodColors.espresso
-                                  : FoodColors.success,
+                                  ? context.foodText
+                                  : context.foodSuccess,
                             ),
-                            const SizedBox(width: 12),
+                            SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 _location == null
                                     ? 'Pick location on map'
                                     : 'Location set (${_location!.latitude.toStringAsFixed(4)}, ${_location!.longitude.toStringAsFixed(4)})',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
                             Icon(
                               Icons.chevron_right,
-                              color: FoodColors.espresso,
+                              color: context.foodText,
                             ),
                           ],
                         ),
                       ),
 
-                      const SizedBox(height: 22),
+                      SizedBox(height: 22),
 
                       _title('Details (optional)'),
 
@@ -505,7 +505,7 @@ class _AddFormState extends State<_AddForm> {
                         },
                       ),
 
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
 
                       AppTextField(
                         label:
@@ -514,7 +514,7 @@ class _AddFormState extends State<_AddForm> {
                         controller: _hours,
                       ),
 
-                      const SizedBox(height: 14),
+                      SizedBox(height: 14),
 
                       AppTextField(
                         label: 'Business email',
@@ -524,7 +524,7 @@ class _AddFormState extends State<_AddForm> {
                         validator: _optionalEmail,
                       ),
 
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
 
                       AppTextField(
                         label: 'Zomato link',
@@ -534,7 +534,7 @@ class _AddFormState extends State<_AddForm> {
                         validator: _optionalUrl,
                       ),
 
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
 
                       AppTextField(
                         label: 'Swiggy link',
@@ -544,18 +544,18 @@ class _AddFormState extends State<_AddForm> {
                         validator: _optionalUrl,
                       ),
 
-                      const SizedBox(height: 14),
+                      SizedBox(height: 14),
 
                       _menuPicker(),
 
-                      const SizedBox(height: 22),
+                      SizedBox(height: 22),
 
                       if (_error != null) ...[
                         MessageBox(
                           text: _error!,
                           isError: true,
                         ),
-                        const SizedBox(height: 12),
+                        SizedBox(height: 12),
                       ],
 
                       if (_status != null) ...[
@@ -563,11 +563,11 @@ class _AddFormState extends State<_AddForm> {
                           child: Text(
                             _status!,
                             style: TextStyle(
-                              color: FoodColors.mute,
+                              color: context.foodMuted,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        SizedBox(height: 10),
                       ],
 
                       FoodButton(
@@ -576,13 +576,13 @@ class _AddFormState extends State<_AddForm> {
                         onPressed: _busy ? null : _submit,
                       ),
 
-                      const SizedBox(height: 10),
+                      SizedBox(height: 10),
 
                       Text(
                         'New places are checked by our team before they appear on Food Atlas.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: FoodColors.mute,
+                          color: context.foodMuted,
                           fontSize: 12.5,
                           height: 1.4,
                         ),
@@ -609,22 +609,22 @@ class _AddFormState extends State<_AddForm> {
             weight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 5),
+        SizedBox(height: 5),
         Text(
           'Select all categories that describe this restaurant.',
           style: TextStyle(
-            color: FoodColors.mute,
+            color: context.foodMuted,
             fontSize: 12.5,
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: FoodColors.cream,
+            color: context.foodCard,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: FoodColors.line),
+            border: Border.all(color: context.foodBorder),
           ),
           child: Wrap(
             spacing: 8,
@@ -645,15 +645,15 @@ class _AddFormState extends State<_AddForm> {
                             }
                           });
                         },
-                  selectedColor: FoodColors.brown.withOpacity(0.16),
-                  checkmarkColor: FoodColors.brown,
+                  selectedColor: context.foodPrimary.withOpacity(0.16),
+                  checkmarkColor: context.foodPrimary,
                   labelStyle: TextStyle(
                     color: _selectedCategories.contains(category)
-                        ? FoodColors.brown
-                        : FoodColors.espresso,
+                        ? context.foodPrimary
+                        : context.foodText,
                     fontWeight: FontWeight.w600,
                   ),
-                  side: BorderSide(color: FoodColors.line),
+                  side: BorderSide(color: context.foodBorder),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(30),
                   ),
@@ -667,7 +667,7 @@ class _AddFormState extends State<_AddForm> {
 
   Widget _title(String text, [String? subtitle]) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.only(bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -682,7 +682,7 @@ class _AddFormState extends State<_AddForm> {
             Text(
               subtitle,
               style: TextStyle(
-                color: FoodColors.mute,
+                color: context.foodMuted,
                 fontSize: 12.5,
               ),
             ),
@@ -705,23 +705,23 @@ class _AddFormState extends State<_AddForm> {
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(
-        color: FoodColors.mute,
+        color: context.foodMuted,
         fontWeight: FontWeight.w500,
       ),
       prefixIcon: Icon(
         icon,
-        color: FoodColors.espresso,
+        color: context.foodText,
         size: 21,
       ),
       filled: true,
-      fillColor: FoodColors.cream,
-      contentPadding: const EdgeInsets.symmetric(
+      fillColor: context.foodCard,
+      contentPadding: EdgeInsets.symmetric(
         horizontal: 16,
         vertical: 16,
       ),
-      border: border(FoodColors.line),
-      enabledBorder: border(FoodColors.line),
-      focusedBorder: border(FoodColors.brown, 1.6),
+      border: border(context.foodBorder),
+      enabledBorder: border(context.foodBorder),
+      focusedBorder: border(context.foodPrimary, 1.6),
     );
   }
 
@@ -749,7 +749,7 @@ class _AddFormState extends State<_AddForm> {
               left: 6,
               bottom: 6,
               child: Container(
-                padding: const EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
                   horizontal: 7,
                   vertical: 2,
                 ),
@@ -757,7 +757,7 @@ class _AddFormState extends State<_AddForm> {
                   color: Colors.black.o(0.55),
                   borderRadius: BorderRadius.circular(99),
                 ),
-                child: const Text(
+                child: Text(
                   'Cover',
                   style: TextStyle(
                     color: Colors.white,
@@ -778,7 +778,7 @@ class _AddFormState extends State<_AddForm> {
                   color: Colors.black.o(0.6),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.close,
                   size: 14,
                   color: Colors.white,
@@ -814,10 +814,10 @@ class _AddFormState extends State<_AddForm> {
                   children: [
                     Icon(
                       Icons.add_photo_alternate_outlined,
-                      color: FoodColors.brown,
+                      color: context.foodPrimary,
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
+                    SizedBox(height: 4),
+                    Text(
                       'Add',
                       style: TextStyle(
                         fontSize: 12,
@@ -843,8 +843,8 @@ class _AddFormState extends State<_AddForm> {
             menu.bytes,
             () => setState(() => _menu = null),
           ),
-          const SizedBox(width: 12),
-          const Expanded(
+          SizedBox(width: 12),
+          Expanded(
             child: Text(
               'Menu photo added',
               style: TextStyle(
@@ -858,11 +858,11 @@ class _AddFormState extends State<_AddForm> {
 
     return OutlinedButton.icon(
       onPressed: _busy ? null : _pickMenu,
-      icon: const Icon(
+      icon: Icon(
         Icons.menu_book_outlined,
         size: 19,
       ),
-      label: const Text('Add a menu photo (optional)'),
+      label: Text('Add a menu photo (optional)'),
     );
   }
 }
@@ -884,16 +884,16 @@ class _Success extends StatelessWidget {
         Expanded(
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.all(28),
+              padding: EdgeInsets.all(28),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     Icons.check_circle_rounded,
                     size: 64,
-                    color: FoodColors.success,
+                    color: context.foodSuccess,
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: 16),
                   Text(
                     'Sent for review',
                     style: displayFont(
@@ -901,16 +901,16 @@ class _Success extends StatelessWidget {
                       weight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   Text(
                     message,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: FoodColors.mute,
+                      color: context.foodMuted,
                       height: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 26),
+                  SizedBox(height: 26),
                   FoodButton(
                     label: 'View my contributions',
                     onPressed: () {
@@ -919,10 +919,10 @@ class _Success extends StatelessWidget {
                       );
                     },
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   OutlinedButton(
                     onPressed: onAnother,
-                    child: const Text('Add another place'),
+                    child: Text('Add another place'),
                   ),
                 ],
               ),

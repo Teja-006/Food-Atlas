@@ -27,19 +27,19 @@ class ProfileScreen extends StatelessWidget {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               FirebaseAuth.instance.currentUser == null) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(child: CircularProgressIndicator());
           }
 
           final user = snapshot.data ?? FirebaseAuth.instance.currentUser;
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 28),
             children: [
               Align(
                 alignment: Alignment.centerRight,
                 child: IconButton(
                   tooltip: 'Settings',
-                  icon: const Icon(Icons.settings_outlined),
+                  icon: Icon(Icons.settings_outlined),
                   onPressed: () => Navigator.of(context)
                       .pushNamed(AppRoutes.settings),
                 ),
@@ -61,33 +61,33 @@ class _GuestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const SizedBox(height: 40),
+        SizedBox(height: 40),
         Icon(
           Icons.person_outline,
           size: 48,
-          color: FoodColors.caramel,
+          color: context.foodAccent,
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         Text(
           'Your profile',
           style: displayFont(size: 24, weight: FontWeight.w700),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Text(
           'Sign in to see your saved places and manage your account.',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: FoodColors.mute,
+            color: context.foodMuted,
             height: 1.5,
           ),
         ),
-        const SizedBox(height: 22),
+        SizedBox(height: 22),
         SizedBox(
           width: 200,
           child: FilledButton(
             onPressed: () =>
                 Navigator.of(context).pushNamed(AppRoutes.signIn),
-            child: const Text('Sign in'),
+            child: Text('Sign in'),
           ),
         ),
       ],
@@ -125,8 +125,8 @@ class _SignedInState extends State<_SignedIn> {
 
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: FoodColors.cream,
-      shape: const RoundedRectangleBorder(
+      backgroundColor: context.foodCard,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(24),
         ),
@@ -134,7 +134,7 @@ class _SignedInState extends State<_SignedIn> {
       builder: (context) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -142,11 +142,11 @@ class _SignedInState extends State<_SignedIn> {
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: FoodColors.line,
+                    color: context.foodBorder,
                     borderRadius: BorderRadius.circular(20),
                   ),
                 ),
-                const SizedBox(height: 20),
+                SizedBox(height: 20),
                 Text(
                   'Profile photo',
                   style: displayFont(
@@ -154,26 +154,26 @@ class _SignedInState extends State<_SignedIn> {
                     weight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 5),
+                SizedBox(height: 5),
                 Text(
                   'Update your Food Atlas profile picture',
-                  style: TextStyle(color: FoodColors.mute),
+                  style: TextStyle(color: context.foodMuted),
                 ),
-                const SizedBox(height: 18),
+                SizedBox(height: 18),
                 _PhotoOption(
                   icon: Icons.photo_library_outlined,
                   title: 'Choose from gallery',
                   subtitle: 'Select an existing photo',
                   onTap: () => Navigator.pop(context, 'gallery'),
                 ),
-                const Divider(),
+                Divider(),
                 _PhotoOption(
                   icon: Icons.camera_alt_outlined,
                   title: 'Take a photo',
                   subtitle: 'Open your camera',
                   onTap: () => Navigator.pop(context, 'camera'),
                 ),
-                const Divider(),
+                Divider(),
                 _PhotoOption(
                   icon: Icons.delete_outline,
                   title: 'Remove photo',
@@ -235,11 +235,11 @@ class _SignedInState extends State<_SignedIn> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: FoodColors.cream,
+          backgroundColor: context.foodCard,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
           ),
-          title: const Text('Preview profile photo'),
+          title: Text('Preview profile photo'),
           content: ClipOval(
             child: Image.memory(
               bytes,
@@ -251,14 +251,14 @@ class _SignedInState extends State<_SignedIn> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
+              child: Text('Cancel'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: FoodColors.brown,
+                backgroundColor: context.foodPrimary,
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Use photo'),
+              child: Text('Use photo'),
             ),
           ],
         );
@@ -311,22 +311,22 @@ class _SignedInState extends State<_SignedIn> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: FoodColors.cream,
-          title: const Text('Remove profile photo?'),
-          content: const Text(
+          backgroundColor: context.foodCard,
+          title: Text('Remove profile photo?'),
+          content: Text(
             'Your profile will use the default avatar instead.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
+              child: Text('Cancel'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: FoodColors.brown,
+                backgroundColor: context.foodPrimary,
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Remove'),
+              child: Text('Remove'),
             ),
           ],
         );
@@ -401,22 +401,22 @@ class _SignedInState extends State<_SignedIn> {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: FoodColors.brown,
+                      color: context.foodPrimary,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: FoodColors.cream,
+                        color: context.foodCard,
                         width: 3,
                       ),
                     ),
                     child: _photoBusy
-                        ? const Padding(
+                        ? Padding(
                             padding: EdgeInsets.all(8),
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               color: Colors.white,
                             ),
                           )
-                        : const Icon(
+                        : Icon(
                             Icons.camera_alt_outlined,
                             color: Colors.white,
                             size: 17,
@@ -426,7 +426,7 @@ class _SignedInState extends State<_SignedIn> {
               ),
             ),
 
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
 
             // Username instead of display name.
             Text(
@@ -438,34 +438,34 @@ class _SignedInState extends State<_SignedIn> {
               ),
             ),
 
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
 
             // Food Explorer badge.
             Container(
-              padding: const EdgeInsets.symmetric(
+              padding: EdgeInsets.symmetric(
                 horizontal: 18,
                 vertical: 7,
               ),
               decoration: BoxDecoration(
-                color: FoodColors.sand,
+                color: context.foodSoftSurface,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: FoodColors.line),
+                border: Border.all(color: context.foodBorder),
               ),
               child: Text(
                 'Food Explorer',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 12.5,
-                  color: FoodColors.brown,
+                  color: context.foodPrimary,
                 ),
               ),
             ),
 
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
 
             // Personal details.
             SoftCard(
-              padding: const EdgeInsets.symmetric(
+              padding: EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 4,
               ),
@@ -476,19 +476,19 @@ class _SignedInState extends State<_SignedIn> {
                     label: 'Full name',
                     value: fullName,
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1),
                   _DetailRow(
                     icon: Icons.phone_outlined,
                     label: 'Phone',
                     value: profile.phone,
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1),
                   _DetailRow(
                     icon: Icons.location_city_outlined,
                     label: 'City',
                     value: profile.city,
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1),
                   _DetailRow(
                     icon: Icons.location_on_outlined,
                     label: 'Neighbourhood',
@@ -498,12 +498,12 @@ class _SignedInState extends State<_SignedIn> {
               ),
             ),
 
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
 
             // Account statistics.
             SoftCard(
-              color: FoodColors.sand.o(0.6),
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              color: context.foodSoftSurface.o(0.6),
+              padding: EdgeInsets.symmetric(vertical: 16),
               child: ListenableBuilder(
                 listenable: savedPlacesStore,
                 builder: (context, _) => FutureBuilder<List<int?>>(
@@ -537,7 +537,7 @@ class _SignedInState extends State<_SignedIn> {
               ),
             ),
 
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
 
             // Account menu.
             SoftCard(
@@ -550,14 +550,14 @@ class _SignedInState extends State<_SignedIn> {
                     onTap: () => Navigator.of(context)
                         .pushNamed(AppRoutes.collections),
                   ),
-                  const Divider(),
+                  Divider(),
                   _MenuRow(
                     icon: Icons.add_business_outlined,
                     label: 'My Contributions',
                     onTap: () => Navigator.of(context)
                         .pushNamed(AppRoutes.myContributions),
                   ),
-                  const Divider(),
+                  Divider(),
                   _MenuRow(
                     icon: Icons.emoji_events_outlined,
                     label: 'Achievements',
@@ -593,7 +593,7 @@ class _PhotoOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isDestructive ? Colors.red.shade700 : FoodColors.espresso;
+    final color = isDestructive ? Colors.red.shade700 : context.foodText;
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -608,7 +608,7 @@ class _PhotoOption extends StatelessWidget {
       subtitle: Text(
         subtitle,
         style: TextStyle(
-          color: FoodColors.mute,
+          color: context.foodMuted,
           fontSize: 12,
         ),
       ),
@@ -631,33 +631,33 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 13),
+      padding: EdgeInsets.symmetric(vertical: 13),
       child: Row(
         children: [
           Icon(
             icon,
             size: 22,
-            color: FoodColors.espresso,
+            color: context.foodText,
           ),
-          const SizedBox(width: 14),
+          SizedBox(width: 14),
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Flexible(
             child: Text(
               value.isEmpty ? 'Not added' : value,
               textAlign: TextAlign.end,
               style: TextStyle(
                 color: value.isEmpty
-                    ? FoodColors.mute
-                    : FoodColors.espresso,
+                    ? context.foodMuted
+                    : context.foodText,
                 fontSize: 13.5,
               ),
             ),
@@ -684,16 +684,16 @@ class _Stat extends StatelessWidget {
         children: [
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 2),
+          SizedBox(height: 2),
           Text(
             label,
             style: TextStyle(
-              color: FoodColors.mute,
+              color: context.foodMuted,
               fontSize: 12.5,
             ),
           ),
@@ -711,7 +711,7 @@ class _StatDivider extends StatelessWidget {
     return Container(
       width: 1,
       height: 34,
-      color: FoodColors.line,
+      color: context.foodBorder,
     );
   }
 }
@@ -732,7 +732,7 @@ class _MenuRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
+        padding: EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 15,
         ),
@@ -741,13 +741,13 @@ class _MenuRow extends StatelessWidget {
             Icon(
               icon,
               size: 22,
-              color: FoodColors.espresso,
+              color: context.foodText,
             ),
-            const SizedBox(width: 14),
+            SizedBox(width: 14),
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 14.5,
                 ),
@@ -755,7 +755,7 @@ class _MenuRow extends StatelessWidget {
             ),
             Icon(
               Icons.chevron_right,
-              color: FoodColors.espresso,
+              color: context.foodText,
             ),
           ],
         ),

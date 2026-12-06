@@ -18,10 +18,12 @@ class FoodBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = dark ? FoodColors.darkAccent : FoodColors.brown;
     return Container(
-      decoration: const BoxDecoration(
-        color: FoodColors.cream,
-        border: Border(top: BorderSide(color: FoodColors.line)),
+      decoration: BoxDecoration(
+        color: dark ? FoodColors.darkSurface : FoodColors.cream,
+        border: Border(top: BorderSide(color: dark ? FoodColors.darkLine : FoodColors.line)),
         boxShadow: [
           BoxShadow(color: Color(0x0F3B2416), blurRadius: 20, offset: Offset(0, -6)),
         ],
@@ -32,8 +34,8 @@ class FoodBottomBar extends StatelessWidget {
           height: 66,
           child: Row(
             children: [
-              _item(0, Icons.home_outlined, Icons.home_rounded, 'Home'),
-              _item(1, Icons.explore_outlined, Icons.explore, 'Explore'),
+              _item(context, 0, Icons.home_outlined, Icons.home_rounded, 'Home'),
+              _item(context, 1, Icons.explore_outlined, Icons.explore, 'Explore'),
               Expanded(
                 child: Center(
                   child: Semantics(
@@ -46,10 +48,12 @@ class FoodBottomBar extends StatelessWidget {
                         height: 52,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: const LinearGradient(
+                          gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [FoodColors.brownLight, FoodColors.brown],
+                            colors: dark
+                                ? [const Color(0xFFE49378), FoodColors.darkAccent]
+                                : [FoodColors.brownLight, FoodColors.brown],
                           ),
                           boxShadow: [
                             BoxShadow(
@@ -65,8 +69,8 @@ class FoodBottomBar extends StatelessWidget {
                   ),
                 ),
               ),
-              _item(2, Icons.map_outlined, Icons.map, 'Map'),
-              _item(3, Icons.person_outline, Icons.person, 'Account'),
+              _item(context, 2, Icons.map_outlined, Icons.map, 'Map'),
+              _item(context, 3, Icons.person_outline, Icons.person, 'Account'),
             ],
           ),
         ),
@@ -74,9 +78,13 @@ class FoodBottomBar extends StatelessWidget {
     );
   }
 
-  Widget _item(int i, IconData icon, IconData activeIcon, String label) {
+  Widget _item(BuildContext context, int i, IconData icon, IconData activeIcon, String label) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = dark ? FoodColors.darkAccent : FoodColors.brown;
     final active = index == i;
-    final color = active ? FoodColors.brown : FoodColors.espresso.o(0.62);
+    final color = active
+        ? (dark ? FoodColors.darkAccent : FoodColors.brown)
+        : (dark ? FoodColors.darkMuted : FoodColors.espresso.o(0.62));
     return Expanded(
       child: Semantics(
         button: true,

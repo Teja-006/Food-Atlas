@@ -9,7 +9,7 @@ class SoftCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(14),
     this.radius = 20,
-    this.color = FoodColors.cream,
+    this.color,
     this.onTap,
     this.shadow = false,
   });
@@ -17,22 +17,23 @@ class SoftCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
-  final Color color;
+  final Color? color;
   final VoidCallback? onTap;
   final bool shadow;
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: shadow ? FoodShadows.soft : null,
+        boxShadow: shadow && !dark ? FoodShadows.soft : null,
       ),
       child: Material(
-        color: color,
+        color: color ?? (dark ? FoodColors.darkCard : FoodColors.cream),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
-          side: const BorderSide(color: FoodColors.line),
+          side: BorderSide(color: dark ? FoodColors.darkLine : FoodColors.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

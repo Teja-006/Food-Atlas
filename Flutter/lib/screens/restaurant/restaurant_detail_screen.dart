@@ -45,7 +45,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Stack(
+            return Stack(
               children: [
                 Center(child: CircularProgressIndicator()),
                 SafeArea(child: _BackButton()),
@@ -62,7 +62,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> {
                       : 'Could not load this restaurant.',
                   onRetry: _retry,
                 ),
-                const SafeArea(child: _BackButton()),
+                SafeArea(child: _BackButton()),
               ],
             );
           }
@@ -78,16 +78,16 @@ Future<void> _launch(BuildContext context, Uri? uri) async {
   final messenger = ScaffoldMessenger.of(context);
   const allowed = {'http', 'https', 'tel', 'mailto'};
   if (uri == null || !allowed.contains(uri.scheme)) {
-    messenger.showSnackBar(const SnackBar(content: Text('This link is not available.')));
+    messenger.showSnackBar(SnackBar(content: Text('This link is not available.')));
     return;
   }
   try {
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened) {
-      messenger.showSnackBar(const SnackBar(content: Text('Could not open the link.')));
+      messenger.showSnackBar(SnackBar(content: Text('Could not open the link.')));
     }
   } catch (_) {
-    messenger.showSnackBar(const SnackBar(content: Text('Could not open the link.')));
+    messenger.showSnackBar(SnackBar(content: Text('Could not open the link.')));
   }
 }
 
@@ -105,7 +105,7 @@ class _BackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(12),
       child: _RoundButton(
         icon: Icons.arrow_back,
         tooltip: 'Back',
@@ -135,9 +135,9 @@ class _RoundButton extends StatelessWidget {
           height: 40,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: FoodColors.cream.o(0.92),
+            color: context.foodCard.o(0.92),
           ),
-          child: Icon(icon, size: 20, color: color ?? FoodColors.espresso),
+          child: Icon(icon, size: 20, color: color ?? context.foodText),
         ),
       ),
     );
@@ -203,7 +203,7 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.center,
-                      colors: [FoodColors.espresso.o(0.45), Colors.transparent],
+                      colors: [context.foodText.o(0.45), Colors.transparent],
                     ),
                   ),
                 ),
@@ -219,7 +219,7 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
                       tooltip: 'Back',
                       onTap: () => Navigator.of(context).maybePop(),
                     ),
-                    const Spacer(),
+                    Spacer(),
                     ListenableBuilder(
                       listenable: savedPlacesStore,
                       builder: (context, _) {
@@ -227,12 +227,12 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
                         return _RoundButton(
                           icon: saved ? Icons.favorite : Icons.favorite_border,
                           tooltip: saved ? 'Remove from saved' : 'Save place',
-                          color: saved ? FoodColors.danger : FoodColors.espresso,
+                          color: saved ? context.foodDanger : context.foodText,
                           onTap: () => toggleSaved(context, r),
                         );
                       },
                     ),
-                    const SizedBox(width: 10),
+                    SizedBox(width: 10),
                     _RoundButton(icon: Icons.ios_share, tooltip: 'Share', onTap: _share),
                   ],
                 ),
@@ -244,8 +244,8 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
                 bottom: -1,
                 child: Container(
                   height: 30,
-                  decoration: const BoxDecoration(
-                    color: FoodColors.ivory,
+                  decoration: BoxDecoration(
+                    color: context.foodBackground,
                     borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
                   ),
                 ),
@@ -260,8 +260,8 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
                     children: [
                       for (var i = 0; i < images.length && i < 8; i++)
                         AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          duration: Duration(milliseconds: 200),
+                          margin: EdgeInsets.symmetric(horizontal: 3),
                           width: i == _photo ? 16 : 6,
                           height: 6,
                           decoration: BoxDecoration(
@@ -276,50 +276,50 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(r.name, style: displayFont(size: 29, weight: FontWeight.w700)),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               _RatingRow(restaurant: r),
               if (joinDistinct([r.cuisine, r.category]).isNotEmpty) ...[
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Text(
                   joinDistinct([r.cuisine, r.category]),
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                 ),
               ],
               if (r.address.isNotEmpty) ...[
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 1),
-                      child: Icon(Icons.location_on_outlined, size: 17, color: FoodColors.brown),
+                      child: Icon(Icons.location_on_outlined, size: 17, color: context.foodPrimary),
                     ),
-                    const SizedBox(width: 4),
+                    SizedBox(width: 4),
                     Expanded(
-                      child: Text(r.address, style: const TextStyle(fontSize: 13.5, height: 1.35)),
+                      child: Text(r.address, style: TextStyle(fontSize: 13.5, height: 1.35)),
                     ),
                   ],
                 ),
               ],
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               _ActionRow(
                 restaurant: r,
                 onDirections: () => _launch(context, _directionsUri(r)),
                 onShare: _share,
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               _TabBar(
                 selected: _tab,
                 onSelect: (t) => setState(() => _tab = t),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
+                duration: Duration(milliseconds: 220),
                 child: KeyedSubtree(
                   key: ValueKey(_tab),
                   child: _tabContent(r),
@@ -358,28 +358,28 @@ class _RatingRow extends StatelessWidget {
       children: [
         if (r.rating > 0) ...[
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            padding: EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             decoration: BoxDecoration(
-              color: FoodColors.caramel.o(0.2),
+              color: context.foodAccent.o(0.2),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.star_rounded, size: 16, color: FoodColors.caramel),
-                const SizedBox(width: 3),
+                Icon(Icons.star_rounded, size: 16, color: context.foodAccent),
+                SizedBox(width: 3),
                 Text(
                   r.rating.toStringAsFixed(1),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
         ],
         Text(
           r.reviewCount > 0 ? '(${compactCount(r.reviewCount)} reviews)' : 'No reviews yet',
-          style: const TextStyle(color: FoodColors.mute, fontSize: 13),
+          style: TextStyle(color: context.foodMuted, fontSize: 13),
         ),
       ],
     );
@@ -410,7 +410,7 @@ class _ActionRow extends StatelessWidget {
             onTap: onDirections,
           ),
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: 8),
         Expanded(
           flex: 4,
           child: ListenableBuilder(
@@ -425,7 +425,7 @@ class _ActionRow extends StatelessWidget {
             },
           ),
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: 8),
         Expanded(
           flex: 4,
           child: _PillAction(icon: Icons.share_outlined, label: 'Share', onTap: onShare),
@@ -450,24 +450,24 @@ class _PillAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = filled ? Colors.white : FoodColors.espresso;
+    final fg = filled ? Colors.white : context.foodText;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         height: 44,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          color: filled ? null : FoodColors.cream,
+          color: filled ? null : context.foodCard,
           gradient: filled
-              ? const LinearGradient(colors: [FoodColors.brownLight, FoodColors.brown])
+              ? LinearGradient(colors: [context.foodPrimaryLight, context.foodPrimary])
               : null,
-          border: filled ? null : Border.all(color: FoodColors.line),
+          border: filled ? null : Border.all(color: context.foodBorder),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: 17, color: fg),
-            const SizedBox(width: 6),
+            SizedBox(width: 6),
             Flexible(
               child: Text(
                 label,
@@ -499,9 +499,9 @@ class _TabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.only(bottom: 6),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: FoodColors.line)),
+      padding: EdgeInsets.only(bottom: 6),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.foodBorder)),
       ),
       child: Row(
         children: [
@@ -511,11 +511,11 @@ class _TabBar extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => onSelect(t),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  duration: Duration(milliseconds: 180),
+                  padding: EdgeInsets.symmetric(vertical: 8),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: selected == t ? FoodColors.sand : Colors.transparent,
+                    color: selected == t ? context.foodSoftSurface : Colors.transparent,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -523,7 +523,7 @@ class _TabBar extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: selected == t ? FontWeight.w800 : FontWeight.w600,
-                      color: selected == t ? FoodColors.espresso : FoodColors.mute,
+                      color: selected == t ? context.foodText : context.foodMuted,
                     ),
                   ),
                 ),
@@ -567,12 +567,12 @@ class _Overview extends StatelessWidget {
       children: [
         Text(
           r.description.isNotEmpty ? r.description : 'No description has been added yet.',
-          style: const TextStyle(height: 1.55, fontSize: 14),
+          style: TextStyle(height: 1.55, fontSize: 14),
         ),
         if (infoRows.isNotEmpty || hasMap) ...[
-          const SizedBox(height: 18),
+          SizedBox(height: 18),
           SoftCard(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -580,14 +580,14 @@ class _Overview extends StatelessWidget {
                   child: Column(
                     children: [
                       for (var i = 0; i < infoRows.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 14),
+                        if (i > 0) SizedBox(height: 14),
                         infoRows[i],
                       ],
                     ],
                   ),
                 ),
                 if (hasMap) ...[
-                  const SizedBox(width: 12),
+                  SizedBox(width: 12),
                   MiniMap(
                     lat: r.lat,
                     lng: r.lng,
@@ -599,17 +599,17 @@ class _Overview extends StatelessWidget {
           ),
         ],
         if (r.zomatoUrl != null) ...[
-          const SizedBox(height: 14),
+          SizedBox(height: 14),
           OutlinedButton(
             onPressed: () => _launch(context, Uri.tryParse(r.zomatoUrl!)),
-            child: const Text('Order on Zomato'),
+            child: Text('Order on Zomato'),
           ),
         ],
         if (r.swiggyUrl != null) ...[
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           OutlinedButton(
             onPressed: () => _launch(context, Uri.tryParse(r.swiggyUrl!)),
-            child: const Text('Order on Swiggy'),
+            child: Text('Order on Swiggy'),
           ),
         ],
       ],
@@ -631,15 +631,15 @@ class _InfoRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: FoodColors.espresso),
-          const SizedBox(width: 12),
+          Icon(icon, size: 20, color: context.foodText),
+          SizedBox(width: 12),
           Expanded(
             child: Text(
               value,
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
-                color: onTap == null ? FoodColors.espresso : FoodColors.brown,
+                color: onTap == null ? context.foodText : context.foodPrimary,
               ),
             ),
           ),
@@ -671,7 +671,7 @@ class _MenuTab extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: FoodColors.line),
+        border: Border.all(color: context.foodBorder),
       ),
       child: RestaurantImage(url: menu, fit: BoxFit.contain),
     );
@@ -690,40 +690,40 @@ class _ReviewsTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SoftCard(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(16),
           child: Row(
             children: [
               Text(
                 r.rating > 0 ? r.rating.toStringAsFixed(1) : '–',
                 style: displayFont(size: 36, weight: FontWeight.w700),
               ),
-              const SizedBox(width: 6),
-              const Icon(Icons.star_rounded, color: FoodColors.caramel, size: 28),
-              const SizedBox(width: 14),
+              SizedBox(width: 6),
+              Icon(Icons.star_rounded, color: context.foodAccent, size: 28),
+              SizedBox(width: 14),
               Expanded(
                 child: Text(
                   r.reviewCount > 0
                       ? '${groupedCount(r.reviewCount)} reviews'
                       : 'No reviews yet',
-                  style: const TextStyle(color: FoodColors.mute, fontSize: 13.5),
+                  style: TextStyle(color: context.foodMuted, fontSize: 13.5),
                 ),
               ),
               TextButton(
                 onPressed: () =>
                     Navigator.of(context).pushNamed(AppRoutes.reviewsPath(r.id)),
-                child: const Text(
+                child: Text(
                   'See all',
-                  style: TextStyle(color: FoodColors.brown, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: context.foodPrimary, fontWeight: FontWeight.w800),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () => Navigator.of(context).pushNamed(AppRoutes.reviewsPath(r.id)),
-          icon: const Icon(Icons.rate_review_outlined, size: 19),
-          label: const Text('Read and write reviews'),
+          icon: Icon(Icons.rate_review_outlined, size: 19),
+          label: Text('Read and write reviews'),
         ),
       ],
     );

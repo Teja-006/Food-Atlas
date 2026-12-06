@@ -59,12 +59,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final isLast = _page == _pageCount - 1;
 
     return Scaffold(
+      backgroundColor: context.foodBackground,
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFF6E8), FoodColors.ivory],
+            colors: context.foodIsDark
+                ? [const Color(0xFF1C1715), FoodColors.darkBackground]
+                : [const Color(0xFFFFF6E8), FoodColors.ivory],
           ),
         ),
         child: SafeArea(
@@ -83,10 +86,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       opacity: _page > 0 ? 1 : 0,
                       child: TextButton(
                         onPressed: _page > 0 ? _finish : null,
-                        child: const Text(
+                        child: Text(
                           'Skip',
                           style: TextStyle(
-                            color: FoodColors.brown,
+                            color: context.foodPrimaryLight,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -129,7 +132,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     : Row(
                         children: [
                           Material(
-                            color: FoodColors.sand,
+                            color: context.foodSoftSurface,
                             shape: const CircleBorder(),
                             child: IconButton(
                               tooltip: 'Back',
@@ -192,7 +195,11 @@ class _OnboardingPage extends StatelessWidget {
               Text(
                 body,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14.5, height: 1.5, color: FoodColors.espresso),
+                style: TextStyle(
+                  fontSize: 14.5,
+                  height: 1.5,
+                  color: context.foodMuted,
+                ),
               ),
             ],
           ),
@@ -240,8 +247,8 @@ class _HyderabadIllustration extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    FoodColors.ivory.withOpacity(0.35),
-                    FoodColors.ivory.withOpacity(0.12),
+                    (context.foodIsDark ? FoodColors.darkBackground : FoodColors.ivory).withOpacity(0.35),
+                    (context.foodIsDark ? FoodColors.darkBackground : FoodColors.ivory).withOpacity(0.12),
                     Colors.transparent,
                   ],
                 ),
@@ -352,9 +359,9 @@ class _FoodMapIllustration extends StatelessWidget {
                 height: 210,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  color: FoodColors.sand,
+                  color: context.foodSoftSurface,
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: FoodColors.line),
+                  border: Border.all(color: context.foodBorder),
                   boxShadow: FoodShadows.soft,
                 ),
                 child: const _LiveMapPreview(),

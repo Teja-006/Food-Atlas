@@ -104,13 +104,16 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.foodBackground,
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFF3E0), FoodColors.ivory],
-            stops: [0, 0.45],
+            colors: context.foodIsDark
+                ? [const Color(0xFF1C1715), FoodColors.darkBackground]
+                : [const Color(0xFFFFF3E0), FoodColors.ivory],
+            stops: const [0, 0.45],
           ),
         ),
         child: SafeArea(
@@ -144,10 +147,14 @@ class _SignInScreenState extends State<SignInScreen> {
                             style: displayFont(size: 31, weight: FontWeight.w700),
                           ),
                           const SizedBox(height: 8),
-                          const Text(
+                          Text(
                             'Login to continue your\nfood journey.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 15, height: 1.45),
+                            style: TextStyle(
+                              fontSize: 15,
+                              height: 1.45,
+                              color: context.foodMuted,
+                            ),
                           ),
                           const SizedBox(height: 26),
                           Form(
@@ -178,10 +185,10 @@ class _SignInScreenState extends State<SignInScreen> {
                             alignment: Alignment.centerRight,
                             child: TextButton(
                               onPressed: _busy ? null : _forgotPassword,
-                              child: const Text(
+                              child: Text(
                                 'Forgot password?',
                                 style: TextStyle(
-                                  color: FoodColors.brown,
+                                  color: context.foodPrimaryLight,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -215,10 +222,10 @@ class _SignInScreenState extends State<SignInScreen> {
                                     ? null
                                     : () => Navigator.of(context)
                                         .pushReplacementNamed(AppRoutes.signUp),
-                                child: const Text(
+                                child: Text(
                                   'Sign Up',
                                   style: TextStyle(
-                                    color: FoodColors.brown,
+                                    color: context.foodPrimaryLight,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),

@@ -75,13 +75,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.foodBackground,
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFF3E0), FoodColors.ivory],
-            stops: [0, 0.45],
+            colors: context.foodIsDark
+                ? [const Color(0xFF1C1715), FoodColors.darkBackground]
+                : [const Color(0xFFFFF3E0), FoodColors.ivory],
+            stops: const [0, 0.45],
           ),
         ),
         child: SafeArea(
@@ -121,10 +124,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             style: displayFont(size: 31, weight: FontWeight.w700),
                           ),
                           const SizedBox(height: 8),
-                          const Text(
+                          Text(
                             'Join the Food Atlas community\nand start exploring.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 15, height: 1.45),
+                            style: TextStyle(
+                              fontSize: 15,
+                              height: 1.45,
+                              color: context.foodMuted,
+                            ),
                           ),
                           const SizedBox(height: 24),
                           Form(
@@ -189,10 +196,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                     ? null
                                     : () => Navigator.of(context)
                                         .pushReplacementNamed(AppRoutes.signIn),
-                                child: const Text(
+                                child: Text(
                                   'Sign In',
                                   style: TextStyle(
-                                    color: FoodColors.brown,
+                                    color: context.foodPrimaryLight,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),

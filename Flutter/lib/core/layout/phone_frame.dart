@@ -35,25 +35,26 @@ class PhoneFrame extends StatelessWidget {
 
         final media = MediaQuery.of(context);
 
+        final dark = Theme.of(context).brightness == Brightness.dark;
         return ColoredBox(
-          color: FoodColors.sand,
+          color: dark ? FoodColors.darkBackground : FoodColors.sand,
           child: Center(
             child: Container(
               width: width,
               height: height,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: FoodColors.ivory,
+                color: dark ? FoodColors.darkSurface : FoodColors.ivory,
                 borderRadius: BorderRadius.circular(
                   floating ? 36 : 0,
                 ),
                 border: floating
                     ? Border.all(
-                        color: FoodColors.beige,
+                        color: dark ? FoodColors.darkLine : FoodColors.beige,
                         width: 1.5,
                       )
                     : null,
-                boxShadow: floating ? FoodShadows.lifted : [],
+                boxShadow: floating && !dark ? FoodShadows.lifted : [],
               ),
               child: MediaQuery(
                 data: media.copyWith(

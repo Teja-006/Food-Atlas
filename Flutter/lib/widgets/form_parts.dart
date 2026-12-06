@@ -22,20 +22,23 @@ class FoodButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !busy;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = dark ? FoodColors.darkAccent : FoodColors.brown;
+    final accentLight = dark ? const Color(0xFFE49378) : FoodColors.brownLight;
     return Opacity(
       opacity: onPressed == null && !busy ? 0.55 : 1,
       child: Container(
         height: height,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [FoodColors.brownLight, FoodColors.brown],
+            colors: [accentLight, accent],
           ),
           boxShadow: [
             BoxShadow(
-              color: FoodColors.brown.o(0.28),
+              color: accent.o(0.28),
               blurRadius: 18,
               offset: const Offset(0, 8),
             ),
@@ -90,6 +93,7 @@ class SocialButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       height: 52,
       decoration: BoxDecoration(
@@ -99,8 +103,8 @@ class SocialButton extends StatelessWidget {
         ],
       ),
       child: Material(
-        color: Colors.white,
-        shape: const StadiumBorder(side: BorderSide(color: FoodColors.line)),
+        color: dark ? FoodColors.darkCard : Colors.white,
+        shape: StadiumBorder(side: BorderSide(color: dark ? FoodColors.darkLine : FoodColors.line)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
@@ -109,7 +113,7 @@ class SocialButton extends StatelessWidget {
             children: [
               SizedBox(width: 24, height: 24, child: Center(child: leading)),
               const SizedBox(width: 12),
-              Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: dark ? FoodColors.darkText : FoodColors.espresso)),
             ],
           ),
         ),
@@ -195,14 +199,16 @@ class OrDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final line = dark ? FoodColors.darkLine : FoodColors.line;
+    return Row(
       children: [
-        Expanded(child: Divider(color: FoodColors.line)),
+        Expanded(child: Divider(color: line)),
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12),
-          child: Text('or continue with', style: TextStyle(color: FoodColors.mute, fontSize: 13)),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text('or continue with', style: TextStyle(color: dark ? FoodColors.darkMuted : FoodColors.mute, fontSize: 13)),
         ),
-        Expanded(child: Divider(color: FoodColors.line)),
+        Expanded(child: Divider(color: line)),
       ],
     );
   }

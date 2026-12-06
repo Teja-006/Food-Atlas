@@ -36,6 +36,7 @@ class SignatureFoodCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final stack = SizedBox(
       height: 272,
       child: Stack(
@@ -50,7 +51,7 @@ class SignatureFoodCard extends StatelessWidget {
             offset: const Offset(96, 16),
             child: Transform.rotate(angle: 0.14, child: _backCard(1)),
           ),
-          _frontCard(),
+          _frontCard(dark),
         ],
       ),
     );
@@ -92,7 +93,7 @@ class SignatureFoodCard extends StatelessWidget {
     );
   }
 
-  Widget _frontCard() {
+  Widget _frontCard(bool dark) {
     return MouseRegion(
       cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
       child: GestureDetector(
@@ -108,7 +109,7 @@ class SignatureFoodCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _image(),
+              _image(dark),
               DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -119,7 +120,7 @@ class SignatureFoodCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Positioned(top: 12, left: 12, child: _ratingChip()),
+              Positioned(top: 12, left: 12, child: _ratingChip(dark)),
               Positioned(
                 left: 16,
                 right: 66,
@@ -160,18 +161,20 @@ class SignatureFoodCard extends StatelessWidget {
     );
   }
 
-  Widget _image() {
+  Widget _image(bool dark) {
     if (imageUrl != null) return RestaurantImage(url: imageUrl);
     if (imageAsset != null) {
       return Image.asset(imageAsset!, fit: BoxFit.cover);
     }
     // Warm placeholder until a real photo is available.
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFD9A05B), Color(0xFF6B3E1C)],
+          colors: dark
+              ? const [Color(0xFF383838), Color(0xFF171717)]
+              : const [Color(0xFFD9A05B), Color(0xFF6B3E1C)],
         ),
       ),
       child: Center(
@@ -180,7 +183,7 @@ class SignatureFoodCard extends StatelessWidget {
     );
   }
 
-  Widget _ratingChip() {
+  Widget _ratingChip(bool dark) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(

@@ -59,7 +59,7 @@ class FoodLogo extends StatelessWidget {
             size: size * 0.72,
             weight: FontWeight.w800,
           ).copyWith(
-            color: FoodColors.espresso,
+            color: context.foodText,
             letterSpacing: 0.2,
             height: 1.05,
           ),
@@ -72,7 +72,7 @@ class FoodLogo extends StatelessWidget {
             style: TextStyle(
               fontSize: size * 0.19,
               letterSpacing: 2.2,
-              color: FoodColors.espresso,
+              color: context.foodText,
               fontWeight: FontWeight.w700,
             ),
           ),

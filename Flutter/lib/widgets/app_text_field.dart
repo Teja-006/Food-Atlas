@@ -44,6 +44,10 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = dark ? FoodColors.darkText : FoodColors.espresso;
+    final muted = dark ? FoodColors.darkMuted : FoodColors.mute;
+    final border = dark ? FoodColors.darkLine : FoodColors.line;
     return TextFormField(
       controller: widget.controller,
       keyboardType: widget.keyboardType,
@@ -52,10 +56,10 @@ class _AppTextFieldState extends State<AppTextField> {
       maxLines: widget.isPassword ? 1 : widget.maxLines,
       validator: widget.validator,
       autovalidateMode: AutovalidateMode.onUserInteraction,
-      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: foreground),
       decoration: InputDecoration(
         hintText: widget.label,
-        hintStyle: const TextStyle(color: FoodColors.mute, fontWeight: FontWeight.w500),
+        hintStyle: TextStyle(color: muted, fontWeight: FontWeight.w500),
         helperText: widget.hint,
         helperMaxLines: 2,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -63,24 +67,24 @@ class _AppTextFieldState extends State<AppTextField> {
             ? null
             : Padding(
                 padding: const EdgeInsets.only(left: 6),
-                child: Icon(widget.icon, color: FoodColors.espresso.o(0.75), size: 21),
+                child: Icon(widget.icon, color: foreground.o(0.75), size: 21),
               ),
         suffixIcon: widget.isPassword
             ? IconButton(
                 tooltip: _hidden ? 'Show password' : 'Hide password',
                 icon: Icon(
                   _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                  color: FoodColors.espresso.o(0.75),
+                  color: foreground.o(0.75),
                   size: 21,
                 ),
                 onPressed: () => setState(() => _hidden = !_hidden),
               )
             : null,
         filled: true,
-        fillColor: FoodColors.cream,
-        border: _border(FoodColors.line),
-        enabledBorder: _border(FoodColors.line),
-        focusedBorder: _border(FoodColors.brown, width: 1.6),
+        fillColor: dark ? FoodColors.darkCard : FoodColors.cream,
+        border: _border(border),
+        enabledBorder: _border(border),
+        focusedBorder: _border(dark ? FoodColors.caramel : FoodColors.brown, width: 1.6),
         errorBorder: _border(FoodColors.danger),
         focusedErrorBorder: _border(FoodColors.danger, width: 1.6),
       ),

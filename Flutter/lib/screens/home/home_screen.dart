@@ -111,15 +111,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: RefreshIndicator(
-        color: FoodColors.brown,
+        color: context.foodPrimary,
         onRefresh: _refresh,
         child: FutureBuilder<_HomeData>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return _scroll([
-                const SizedBox(height: 120),
-                const Center(
+                SizedBox(height: 120),
+                Center(
                   child: CircularProgressIndicator(),
                 ),
               ]);
@@ -129,7 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
               final error = snapshot.error;
 
               return _scroll([
-                const SizedBox(height: 60),
+                SizedBox(height: 60),
                 ErrorState(
                   message: error is ApiException
                       ? error.message
@@ -165,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _scroll(List<Widget> children) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+      padding: EdgeInsets.fromLTRB(20, 10, 20, 24),
       children: [
         StreamBuilder<User?>(
           stream: FirebaseAuth.instance.userChanges(),
@@ -185,7 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(
                   children: [
                     const FoodLogo(size: 40, showPin: false),
-                    const Spacer(),
+                    Spacer(),
                     IconButton(
                       tooltip: 'Notifications',
                       onPressed: () {
@@ -194,12 +194,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           'Notifications are coming soon.',
                         );
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.notifications_none,
-                        color: FoodColors.espresso,
+                        color: context.foodText,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    SizedBox(width: 4),
                     UserAvatar(
                       user: user,
                       radius: 17,
@@ -208,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
 
-                const SizedBox(height: 18),
+                SizedBox(height: 18),
 
                 Row(
                   children: [
@@ -225,18 +225,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    const Icon(
+                    SizedBox(width: 6),
+                    Icon(
                       Icons.waving_hand_rounded,
-                      color: FoodColors.caramel,
+                      color: context.foodAccent,
                       size: 22,
                     ),
                   ],
                 ),
 
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
 
-                const Text(
+                Text(
                   'Discover your next\nfavourite meal in Hyderabad.',
                   style: TextStyle(
                     fontSize: 13.5,
@@ -248,7 +248,7 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
 
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
 
         _SearchBar(onTap: _openExploreTab),
 
@@ -284,7 +284,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final topCategories = data.categories.take(3).toList();
 
     return [
-      const SizedBox(height: 18),
+      SizedBox(height: 18),
 
       // Restaurant categories
       SizedBox(
@@ -317,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
 
-      const SizedBox(height: 8),
+      SizedBox(height: 8),
 
       // Existing featured restaurant carousel - unchanged.
       SignatureCarousel(
@@ -325,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onOpen: _openRestaurant,
       ),
 
-      const SizedBox(height: 22),
+      SizedBox(height: 22),
 
       // Explore by Mood
       SectionHeader(
@@ -334,7 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onAction: _openExploreTab,
       ),
 
-      const SizedBox(height: 10),
+      SizedBox(height: 10),
 
       // New continuously moving mood ticker.
       // Uses the existing Explore navigation and search.
@@ -344,7 +344,7 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
 
-      const SizedBox(height: 24),
+      SizedBox(height: 24),
 
       // More restaurants
       SectionHeader(
@@ -353,14 +353,14 @@ class _HomeScreenState extends State<HomeScreen> {
         onAction: widget.onOpenMap,
       ),
 
-      const SizedBox(height: 8),
+      SizedBox(height: 8),
 
       for (final restaurant in others.take(4)) ...[
         RestaurantTile(
           restaurant: restaurant,
           onTap: () => _openRestaurant(restaurant),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
       ],
     ];
   }
@@ -380,15 +380,15 @@ class _SearchBar extends StatelessWidget {
     return SoftCard(
       onTap: onTap,
       radius: 18,
-      padding: const EdgeInsets.symmetric(
+      padding: EdgeInsets.symmetric(
         horizontal: 16,
         vertical: 14,
       ),
-      child: const Row(
+      child: Row(
         children: [
           Icon(
             Icons.search,
-            color: FoodColors.espresso,
+            color: context.foodText,
             size: 22,
           ),
           SizedBox(width: 10),
@@ -396,14 +396,14 @@ class _SearchBar extends StatelessWidget {
             child: Text(
               'Search restaurants, cuisines...',
               style: TextStyle(
-                color: FoodColors.mute,
+                color: context.foodMuted,
                 fontSize: 14.5,
               ),
             ),
           ),
           Icon(
             Icons.tune,
-            color: FoodColors.espresso,
+            color: context.foodText,
             size: 21,
           ),
         ],
@@ -435,7 +435,7 @@ class _CategoryTile extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: const EdgeInsets.only(right: 12),
+        padding: EdgeInsets.only(right: 12),
         child: SizedBox(
           width: 62,
           child: Column(
@@ -445,13 +445,13 @@ class _CategoryTile extends StatelessWidget {
                 height: 56,
                 decoration: BoxDecoration(
                   color: selected
-                      ? FoodColors.brown
-                      : FoodColors.cream,
+                      ? context.foodPrimary
+                      : context.foodCard,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: selected
-                        ? FoodColors.brown
-                        : FoodColors.line,
+                        ? context.foodPrimary
+                        : context.foodBorder,
                   ),
                   boxShadow:
                       selected ? FoodShadows.soft : null,
@@ -461,11 +461,11 @@ class _CategoryTile extends StatelessWidget {
                   size: 24,
                   color: selected
                       ? Colors.white
-                      : FoodColors.espresso,
+                      : context.foodText,
                 ),
               ),
 
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
 
               Text(
                 label,
@@ -477,8 +477,8 @@ class _CategoryTile extends StatelessWidget {
                       ? FontWeight.w800
                       : FontWeight.w600,
                   color: selected
-                      ? FoodColors.brown
-                      : FoodColors.espresso,
+                      ? context.foodPrimary
+                      : context.foodText,
                 ),
               ),
             ],

@@ -82,6 +82,7 @@ class _SignatureCarouselState extends State<SignatureCarousel> {
   @override
   Widget build(BuildContext context) {
     if (_count == 0) return const SizedBox.shrink();
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final r = widget.items[_index];
     final prev = widget.items[(_index - 1 + _count) % _count];
     final next = widget.items[(_index + 1) % _count];
@@ -131,7 +132,9 @@ class _SignatureCarouselState extends State<SignatureCarousel> {
                       width: i == _index ? 18 : 7,
                       height: 7,
                       decoration: BoxDecoration(
-                        color: i == _index ? FoodColors.brown : FoodColors.beige,
+                        color: i == _index
+                          ? (dark ? FoodColors.darkAccent : FoodColors.brown)
+                          : (dark ? FoodColors.darkLine : FoodColors.beige),
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),

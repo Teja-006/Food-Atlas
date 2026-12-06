@@ -20,7 +20,7 @@ class PageDots extends StatelessWidget {
           width: active ? 22 : 8,
           height: 8,
           decoration: BoxDecoration(
-            color: active ? FoodColors.brown : FoodColors.beige,
+            color: active ? context.foodAccent : context.foodBorder,
             borderRadius: BorderRadius.circular(999),
           ),
         );

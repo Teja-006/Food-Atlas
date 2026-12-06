@@ -131,7 +131,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void _onSearchChanged(String value) {
     setState(() {}); // refresh the clear button
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), () {
+    _debounce = Timer(Duration(milliseconds: 400), () {
       final query = value.trim();
       if (query == _query) return;
       _query = query;
@@ -173,47 +173,47 @@ class _ExploreScreenState extends State<ExploreScreen> {
         children: [
           const ScreenHeader(title: 'Explore', showBack: false),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+            padding: EdgeInsets.fromLTRB(20, 6, 20, 0),
             child: TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
               textInputAction: TextInputAction.search,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: TextStyle(fontWeight: FontWeight.w600),
               decoration: InputDecoration(
                 hintText: 'Search restaurants, cuisines...',
-                hintStyle: const TextStyle(color: FoodColors.mute, fontWeight: FontWeight.w500),
-                prefixIcon: const Icon(Icons.search, color: FoodColors.espresso),
+                hintStyle: TextStyle(color: context.foodMuted, fontWeight: FontWeight.w500),
+                prefixIcon: Icon(Icons.search, color: context.foodText),
                 suffixIcon: _searchController.text.isEmpty
                     ? null
                     : IconButton(
                         tooltip: 'Clear search',
-                        icon: const Icon(Icons.close, color: FoodColors.mute),
+                        icon: Icon(Icons.close, color: context.foodMuted),
                         onPressed: _clearSearch,
                       ),
                 filled: true,
-                fillColor: FoodColors.cream,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                fillColor: context.foodCard,
+                contentPadding: EdgeInsets.symmetric(vertical: 14),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(18),
-                  borderSide: const BorderSide(color: FoodColors.line),
+                  borderSide: BorderSide(color: context.foodBorder),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(18),
-                  borderSide: const BorderSide(color: FoodColors.line),
+                  borderSide: BorderSide(color: context.foodBorder),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(18),
-                  borderSide: const BorderSide(color: FoodColors.brown, width: 1.6),
+                  borderSide: BorderSide(color: context.foodPrimary, width: 1.6),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           SizedBox(
             height: 38,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.symmetric(horizontal: 20),
               children: [
                 _gap(FilterPill(
                   label: 'All',
@@ -230,7 +230,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
             child: Row(
               children: [
                 PopupMenuButton<String>(
@@ -240,7 +240,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     for (final e in _sortOptions.entries)
                       PopupMenuItem<String>(
                         value: e.key,
-                        child: Text(e.value, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        child: Text(e.value, style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
                   ],
                   child: IgnorePointer(
@@ -251,16 +251,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: 8),
                 FilterPill(
                   label: 'Rating ≥ 4.0',
                   selected: _topRatedOnly,
                   onTap: () => setState(() => _topRatedOnly = !_topRatedOnly),
                 ),
-                const Spacer(),
+                Spacer(),
                 Text(
                   _loading && _items.isEmpty ? 'Loading…' : '$_total places',
-                  style: const TextStyle(color: FoodColors.mute, fontSize: 12.5),
+                  style: TextStyle(color: context.foodMuted, fontSize: 12.5),
                 ),
               ],
             ),
@@ -271,11 +271,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _gap(Widget child) => Padding(padding: const EdgeInsets.only(right: 8), child: child);
+  Widget _gap(Widget child) => Padding(padding: EdgeInsets.only(right: 8), child: child);
 
   Widget _body(List<Restaurant> shown, bool hasMore) {
     if (_loading && _items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator());
     }
     if (_error != null && _items.isEmpty) {
       return ErrorState(message: _error!, onRetry: () => _load(reset: true));
@@ -291,13 +291,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
 
     return RefreshIndicator(
-      color: FoodColors.brown,
+      color: context.foodPrimary,
       onRefresh: () => _load(reset: true),
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        padding: EdgeInsets.fromLTRB(20, 4, 20, 24),
         itemCount: shown.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        separatorBuilder: (_, __) => SizedBox(height: 12),
         itemBuilder: (context, i) {
           if (i < shown.length) {
             final r = shown[i];
@@ -305,22 +305,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
           }
           if (_error != null) {
             return Center(
-              child: Text(_error!, style: const TextStyle(color: FoodColors.danger)),
+              child: Text(_error!, style: TextStyle(color: context.foodDanger)),
             );
           }
-          if (!hasMore) return const SizedBox(height: 4);
+          if (!hasMore) return SizedBox(height: 4);
           return Center(
             child: SizedBox(
               width: 180,
               child: OutlinedButton(
                 onPressed: _loadingMore ? null : () => _load(reset: false),
                 child: _loadingMore
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Load more'),
+                    : Text('Load more'),
               ),
             ),
           );
