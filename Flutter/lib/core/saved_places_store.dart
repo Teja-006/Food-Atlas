@@ -15,12 +15,20 @@ import 'api/api_client.dart';
 class SavedPlacesStore extends ChangeNotifier {
   SavedPlacesStore(this._repo) {
     FirebaseAuth.instance.authStateChanges().listen((user) {
+      final nextUid = user?.uid;
+      if (_loadedUid == nextUid && _loadingUid == nextUid) return;
       if (user == null) {
         _items = const [];
         _error = null;
         _loading = false;
+        _loadedUid = null;
+        _loadingUid = null;
+        _refreshFuture = null;
         notifyListeners();
-      } else {
+      } else if (_loadedUid != nextUid) {
+        _items = const [];
+        _error = null;
+        _loadedUid = null;
         refresh();
       }
     });
@@ -31,6 +39,9 @@ class SavedPlacesStore extends ChangeNotifier {
   List<Restaurant> _items = const [];
   bool _loading = false;
   String? _error;
+  String? _loadedUid;
+  String? _loadingUid;
+  Future<void>? _refreshFuture;
 
   List<Restaurant> get items => _items;
   bool get loading => _loading;
@@ -39,20 +50,51 @@ class SavedPlacesStore extends ChangeNotifier {
 
   bool contains(String id) => _items.any((r) => r.id == id);
 
-  Future<void> refresh() async {
-    if (FirebaseAuth.instance.currentUser == null) return;
+  Future<void> refresh({bool force = false}) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return Future<void>.value();
+
+    if (_loadingUid == user.uid && _refreshFuture != null) {
+      return _refreshFuture!;
+    }
+    if (!force && _loadedUid == user.uid) {
+      return Future<void>.value();
+    }
+
+    _loadingUid = user.uid;
     _loading = true;
     _error = null;
     notifyListeners();
+
+    final future = _performRefresh(user.uid);
+    _refreshFuture = future;
+    return future.whenComplete(() {
+      if (_loadingUid == user.uid) {
+        _loadingUid = null;
+        _refreshFuture = null;
+      }
+    });
+  }
+
+  Future<void> _performRefresh(String uid) async {
     try {
-      _items = await _repo.savedPlaces();
+      final items = await _repo.savedPlaces();
+      if (FirebaseAuth.instance.currentUser?.uid == uid) {
+        _items = items;
+        _loadedUid = uid;
+      }
     } on ApiException catch (e) {
-      _error = e.message;
+      if (FirebaseAuth.instance.currentUser?.uid == uid) _error = e.message;
     } catch (_) {
-      _error = 'Could not load saved places.';
+      if (FirebaseAuth.instance.currentUser?.uid == uid) {
+        _error = 'Could not load saved places.';
+      }
+    } finally {
+      if (FirebaseAuth.instance.currentUser?.uid == uid) {
+        _loading = false;
+        notifyListeners();
+      }
     }
-    _loading = false;
-    notifyListeners();
   }
 
   /// Optimistically toggles a place; rolls back and rethrows on failure.

@@ -58,15 +58,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<_HomeData> _load() async {
-    final page = await restaurantRepository.search(
-      sort: 'rating',
-      limit: 12,
-    );
-
-    final categories = await restaurantRepository
-        .categories()
-        .catchError((_) => <CategoryCount>[]);
-
+    // Load both Home requirements together. Categories are shared/cached by
+    // RestaurantRepository, so Explore and Map reuse the same request.
+    final results = await Future.wait<dynamic>([
+      restaurantRepository.search(sort: 'rating', limit: 12),
+      restaurantRepository.categories().catchError((_) => <CategoryCount>[]),
+    ]);
+    final page = results[0] as RestaurantPage;
+    final categories = results[1] as List<CategoryCount>;
     return _HomeData(page.items, categories);
   }
 

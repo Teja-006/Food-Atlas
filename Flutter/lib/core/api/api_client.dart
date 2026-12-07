@@ -24,6 +24,10 @@ class ApiClient {
 
   final http.Client _client;
 
+  // Share an in-flight GET between widgets asking for the same resource.
+  // This is request de-duplication, not a stale response cache.
+  final Map<String, Future<dynamic>> _inFlightGets = {};
+
   Future<dynamic> get(
     String path, {
     Map<String, String?> query = const {},
@@ -36,7 +40,8 @@ class ApiClient {
 
   Future<dynamic> delete(String path) => request('DELETE', path);
 
-  /// Compatibility hook for repositories; this client currently has no response cache.
+  /// Kept for repository compatibility. GET responses are not persistently cached;
+  /// explicit refreshes always reach the backend.
   void clearCache() {}
 
   Future<dynamic> request(
@@ -63,8 +68,37 @@ class ApiClient {
       headers['Content-Type'] = 'application/json';
     }
 
+    final isGet = method.toUpperCase() == 'GET';
+    final requestKey = isGet
+        ? '${uri.toString()}|${FirebaseAuth.instance.currentUser?.uid ?? 'guest'}'
+        : null;
+
+    if (requestKey != null) {
+      final existing = _inFlightGets[requestKey];
+      if (existing != null) return existing;
+
+      final request = _send(method, uri, headers, encodedBody);
+      _inFlightGets[requestKey] = request;
+      try {
+        return await request;
+      } finally {
+        if (identical(_inFlightGets[requestKey], request)) {
+          _inFlightGets.remove(requestKey);
+        }
+      }
+    }
+
+    return _send(method, uri, headers, encodedBody);
+  }
+
+  Future<dynamic> _send(
+    String method,
+    Uri uri,
+    Map<String, String> headers,
+    String? encodedBody,
+  ) async {
     try {
-      final future = switch (method) {
+      final future = switch (method.toUpperCase()) {
         'POST' => _client.post(uri, headers: headers, body: encodedBody),
         'PUT' => _client.put(uri, headers: headers, body: encodedBody),
         'DELETE' => _client.delete(uri, headers: headers),

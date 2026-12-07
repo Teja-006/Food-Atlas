@@ -122,7 +122,7 @@ class _SavedListState extends State<_SavedList> {
           return const Center(child: CircularProgressIndicator());
         }
         if (store.error != null && store.items.isEmpty) {
-          return ErrorState(message: store.error!, onRetry: store.refresh);
+          return ErrorState(message: store.error!, onRetry: () => store.refresh(force: true));
         }
         if (store.items.isEmpty) {
           return const EmptyState(
@@ -176,7 +176,7 @@ class _SavedListState extends State<_SavedList> {
             Expanded(
               child: RefreshIndicator(
                 color: FoodColors.brown,
-                onRefresh: store.refresh,
+                onRefresh: () => store.refresh(force: true),
                 child: ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),

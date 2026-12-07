@@ -30,6 +30,9 @@ class ProfileStore extends ChangeNotifier {
   UserProfile _profile = const UserProfile();
   String? _uid;
   bool _loading = false;
+  String? _loadedUid;
+  String? _loadingUid;
+  Future<void>? _loadFuture;
 
   UserProfile get profile => _profile;
   bool get loading => _loading;
@@ -42,16 +45,47 @@ class ProfileStore extends ChangeNotifier {
       );
 
   void _onUser(User? user) {
-    _uid = user?.uid;
+    final nextUid = user?.uid;
+    if (_uid == nextUid) return;
+
+    _uid = nextUid;
+    _loadedUid = null;
+    _loadingUid = null;
+    _loadFuture = null;
+
     if (user == null) {
       _profile = const UserProfile();
+      _loading = false;
       notifyListeners();
     } else {
+      _profile = _fromFirebase(user);
+      notifyListeners();
       _load(user);
     }
   }
 
-  Future<void> _load(User user) async {
+  Future<void> _load(User user, {bool force = false}) {
+    if (_uid != user.uid) _uid = user.uid;
+
+    if (_loadingUid == user.uid && _loadFuture != null) {
+      return _loadFuture!;
+    }
+    if (!force && _loadedUid == user.uid) {
+      return Future<void>.value();
+    }
+
+    _loadingUid = user.uid;
+    final future = _performLoad(user);
+    _loadFuture = future;
+    return future.whenComplete(() {
+      if (_loadingUid == user.uid) {
+        _loadingUid = null;
+        _loadFuture = null;
+      }
+    });
+  }
+
+  Future<void> _performLoad(User user) async {
     var next = _fromFirebase(user);
     final cached = AppSettings.instance.getString(_cacheKey);
     if (cached != null) {
@@ -70,16 +104,20 @@ class ProfileStore extends ChangeNotifier {
         await _cache();
       }
     } catch (_) {
-      // Server profile not available: keep Firebase + cached values.
+      // Keep Firebase + local values. A manual reload can retry later.
+    } finally {
+      if (_uid == user.uid) {
+        _loadedUid = user.uid;
+        _loading = false;
+        notifyListeners();
+      }
     }
-    _loading = false;
-    notifyListeners();
   }
 
-  /// Reloads the profile for the current user (also creates the store early).
+  /// Force a profile refresh when the user explicitly requests one.
   Future<void> reload() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user != null) await _load(user);
+    if (user != null) await _load(user, force: true);
   }
 
   Future<void> _cache() async {
@@ -100,6 +138,7 @@ class ProfileStore extends ChangeNotifier {
       }
     }
     _profile = next;
+    _loadedUid = user?.uid ?? _uid;
     await _cache();
     notifyListeners();
 

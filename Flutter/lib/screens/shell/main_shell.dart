@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/app_services.dart';
 import '../../core/routes.dart';
 import '../../widgets/bottom_nav.dart';
 import '../explore/explore_screen.dart';
@@ -23,14 +22,6 @@ class _MainShellState extends State<MainShell> {
   final _exploreRequest = ValueNotifier<ExploreRequest?>(null);
   int _index = 0;
   bool _mapVisited = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Start loading saved places and the profile as soon as the app opens.
-    savedPlacesStore.refresh();
-    profileStore.reload();
-  }
 
   @override
   void dispose() {

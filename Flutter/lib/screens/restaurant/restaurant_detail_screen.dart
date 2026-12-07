@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
-
+import 'package:share_plus/share_plus.dart';
 import '../../core/api/api_client.dart';
 import '../../core/app_services.dart';
 import '../../core/routes.dart';
@@ -166,12 +166,225 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
     super.dispose();
   }
 
-  Future<void> _share() async {
+  String _shareMessage() {
     final r = widget.restaurant;
-    final text = joinDistinct([r.name, r.address], separator: ' — ') +
-        (kIsWeb ? '\n${Uri.base}' : '');
-    await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) showFoodSnack(context, 'Link copied to clipboard');
+    return [
+      'Check out ${r.name} on Food Atlas!',
+      if (r.address.isNotEmpty) r.address,
+      if (kIsWeb) Uri.base.toString(),
+    ].join('\n');
+  }
+
+  Uri _sharePageUri() {
+    // On Flutter Web this is the exact restaurant URL currently open,
+    // including the route/hash used by the app.
+    return Uri.base;
+  }
+
+  Future<void> _share() async {
+    if (kIsWeb) {
+      await _showWebShareOptions();
+      return;
+    }
+
+    final r = widget.restaurant;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          title: r.name,
+          subject: 'Check out ${r.name} on Food Atlas',
+          text: _shareMessage(),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        showFoodSnack(context, 'Could not open the share menu. Please try again.');
+      }
+    }
+  }
+
+  Future<void> _showWebShareOptions() async {
+    final r = widget.restaurant;
+    final pageUrl = _sharePageUri().toString();
+    final message = [
+      'Check out ${r.name} on Food Atlas!',
+      if (r.address.isNotEmpty) r.address,
+      pageUrl,
+    ].join('\n');
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: context.foodCard,
+      isScrollControlled: false,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        final options = <({String label, IconData icon, Color color, Uri uri})>[
+          (
+            label: 'WhatsApp',
+            icon: Icons.chat_rounded,
+            color: const Color(0xFF25D366),
+            uri: Uri.https('wa.me', '/', {'text': message}),
+          ),
+          (
+            label: 'Email',
+            icon: Icons.email_outlined,
+            color: const Color(0xFFEA4335),
+            uri: Uri(
+              scheme: 'mailto',
+              queryParameters: {
+                'subject': 'Check out ${r.name} on Food Atlas',
+                'body': message,
+              },
+            ),
+          ),
+          (
+            label: 'Facebook',
+            icon: Icons.facebook,
+            color: const Color(0xFF1877F2),
+            uri: Uri.https('www.facebook.com', '/sharer/sharer.php', {
+              'u': pageUrl,
+            }),
+          ),
+          (
+            label: 'X',
+            icon: Icons.close_rounded,
+            color: context.foodText,
+            uri: Uri.https('twitter.com', '/intent/tweet', {
+              'text': 'Check out ${r.name} on Food Atlas!',
+              'url': pageUrl,
+            }),
+          ),
+        ];
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Share restaurant',
+                        style: displayFont(size: 20, weight: FontWeight.w700),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                Text(
+                  r.name,
+                  style: TextStyle(
+                    color: context.foodMuted,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                GridView.count(
+                  crossAxisCount: 4,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.82,
+                  children: [
+                    for (final option in options)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          _launch(context, option.uri);
+                        },
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: option.color.withValues(alpha: 0.12),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                option.icon,
+                                color: option.color,
+                                size: 25,
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              option.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () async {
+                        Navigator.of(sheetContext).pop();
+                        try {
+                          await Clipboard.setData(
+                            ClipboardData(text: pageUrl),
+                          );
+                          if (mounted) {
+                            showFoodSnack(context, 'Restaurant link copied');
+                          }
+                        } catch (_) {
+                          if (mounted) {
+                            showFoodSnack(context, 'Could not copy the link');
+                          }
+                        }
+                      },
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: context.foodSoftSurface,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.link_rounded,
+                              color: context.foodText,
+                              size: 25,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          const Text(
+                            'Copy link',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -598,21 +811,108 @@ class _Overview extends StatelessWidget {
             ),
           ),
         ],
-        if (r.zomatoUrl != null) ...[
+        if (r.zomatoUrl != null || r.swiggyUrl != null) ...[
           SizedBox(height: 14),
-          OutlinedButton(
-            onPressed: () => _launch(context, Uri.tryParse(r.zomatoUrl!)),
-            child: Text('Order on Zomato'),
-          ),
-        ],
-        if (r.swiggyUrl != null) ...[
-          SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => _launch(context, Uri.tryParse(r.swiggyUrl!)),
-            child: Text('Order on Swiggy'),
-          ),
+          _OnlineOrderButton(restaurant: r),
         ],
       ],
+    );
+  }
+}
+
+class _OnlineOrderButton extends StatelessWidget {
+  const _OnlineOrderButton({required this.restaurant});
+
+  final Restaurant restaurant;
+
+  Future<void> _openOrderOptions(BuildContext context) async {
+    final options = <({String label, String url})>[
+      if (restaurant.zomatoUrl != null)
+        (label: 'Order on Zomato', url: restaurant.zomatoUrl!),
+      if (restaurant.swiggyUrl != null)
+        (label: 'Order on Swiggy', url: restaurant.swiggyUrl!),
+    ];
+
+    if (options.isEmpty) return;
+
+    if (options.length == 1) {
+      await _launch(context, Uri.tryParse(options.first.url));
+      return;
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: context.foodCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Choose an ordering app',
+                  style: displayFont(size: 19, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 14),
+                for (final option in options)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.delivery_dining,
+                      color: Color(0xFFB6F45B),
+                    ),
+                    title: Text(option.label),
+                    trailing: const Icon(Icons.open_in_new, size: 18),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _launch(context, Uri.tryParse(option.url));
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _openOrderOptions(context),
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF202020),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: const Color(0xFF383838)),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.delivery_dining,
+              color: Color(0xFFB6F45B),
+              size: 22,
+            ),
+            SizedBox(width: 9),
+            Text(
+              'Online Order',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
