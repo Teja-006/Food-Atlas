@@ -23,6 +23,7 @@ EOF
 echo "Building Food Atlas Flutter Web..."
 
 flutter build web --release \
+  --no-wasm-dry-run \
   --dart-define=API_BASE_URL=https://food-atlas.onrender.com
 
 echo "Flutter web build completed!"
