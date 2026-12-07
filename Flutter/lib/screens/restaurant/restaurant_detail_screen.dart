@@ -171,23 +171,22 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
     return [
       'Check out ${r.name} on Food Atlas!',
       if (r.address.isNotEmpty) r.address,
-      if (kIsWeb) Uri.base.toString(),
+      Uri.base.toString(),
     ].join('\n');
   }
 
-  Uri _sharePageUri() {
-    // On Flutter Web this is the exact restaurant URL currently open,
-    // including the route/hash used by the app.
-    return Uri.base;
-  }
+  Uri _sharePageUri() => Uri.base;
 
   Future<void> _share() async {
+    final r = widget.restaurant;
+
+    // Flutter Web uses our own share dialog. This works even on desktop
+    // browsers that do not implement the Web Share API.
     if (kIsWeb) {
-      await _showWebShareOptions();
+      await _showWebShareDialog();
       return;
     }
 
-    final r = widget.restaurant;
     try {
       await SharePlus.instance.share(
         ShareParams(
@@ -203,29 +202,43 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
     }
   }
 
-  Future<void> _showWebShareOptions() async {
+  Future<void> _showWebShareDialog() async {
     final r = widget.restaurant;
     final pageUrl = _sharePageUri().toString();
-    final message = [
+    final shareText = [
       'Check out ${r.name} on Food Atlas!',
       if (r.address.isNotEmpty) r.address,
       pageUrl,
     ].join('\n');
 
-    await showModalBottomSheet<void>(
+    Future<void> openTarget(Uri uri) async {
+      Navigator.of(context, rootNavigator: true).pop();
+      try {
+        final opened = await launchUrl(
+          uri,
+          mode: LaunchMode.platformDefault,
+          webOnlyWindowName: '_blank',
+        );
+        if (!opened && mounted) {
+          showFoodSnack(context, 'Could not open this sharing option.');
+        }
+      } catch (_) {
+        if (mounted) {
+          showFoodSnack(context, 'Could not open this sharing option.');
+        }
+      }
+    }
+
+    await showDialog<void>(
       context: context,
-      backgroundColor: context.foodCard,
-      isScrollControlled: false,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
+      barrierDismissible: true,
+      builder: (dialogContext) {
         final options = <({String label, IconData icon, Color color, Uri uri})>[
           (
             label: 'WhatsApp',
             icon: Icons.chat_rounded,
             color: const Color(0xFF25D366),
-            uri: Uri.https('wa.me', '/', {'text': message}),
+            uri: Uri.https('wa.me', '/', {'text': shareText}),
           ),
           (
             label: 'Email',
@@ -235,7 +248,7 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
               scheme: 'mailto',
               queryParameters: {
                 'subject': 'Check out ${r.name} on Food Atlas',
-                'body': message,
+                'body': shareText,
               },
             ),
           ),
@@ -258,128 +271,82 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
           ),
         ];
 
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Share restaurant',
-                        style: displayFont(size: 20, weight: FontWeight.w700),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close',
-                      onPressed: () => Navigator.of(sheetContext).pop(),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                Text(
-                  r.name,
-                  style: TextStyle(
-                    color: context.foodMuted,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                GridView.count(
-                  crossAxisCount: 4,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 0.82,
-                  children: [
-                    for (final option in options)
-                      InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          Navigator.of(sheetContext).pop();
-                          _launch(context, option.uri);
-                        },
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                color: option.color.withValues(alpha: 0.12),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                option.icon,
-                                color: option.color,
-                                size: 25,
-                              ),
-                            ),
-                            const SizedBox(height: 7),
-                            Text(
-                              option.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+        return Dialog(
+          backgroundColor: context.foodCard,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Share restaurant',
+                          style: displayFont(size: 20, weight: FontWeight.w700),
                         ),
                       ),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () async {
-                        Navigator.of(sheetContext).pop();
-                        try {
-                          await Clipboard.setData(
-                            ClipboardData(text: pageUrl),
-                          );
-                          if (mounted) {
-                            showFoodSnack(context, 'Restaurant link copied');
-                          }
-                        } catch (_) {
-                          if (mounted) {
-                            showFoodSnack(context, 'Could not copy the link');
-                          }
-                        }
-                      },
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: context.foodSoftSurface,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.link_rounded,
-                              color: context.foodText,
-                              size: 25,
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          const Text(
-                            'Copy link',
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        icon: const Icon(Icons.close),
                       ),
+                    ],
+                  ),
+                  Text(
+                    r.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: context.foodMuted,
+                      fontSize: 13,
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 20),
+                  GridView.count(
+                    crossAxisCount: 4,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 0.82,
+                    children: [
+                      for (final option in options)
+                        _ShareOption(
+                          label: option.label,
+                          icon: option.icon,
+                          color: option.color,
+                          onTap: () => openTarget(option.uri),
+                        ),
+                      _ShareOption(
+                        label: 'Copy link',
+                        icon: Icons.link_rounded,
+                        color: context.foodPrimary,
+                        onTap: () async {
+                          Navigator.of(dialogContext).pop();
+                          try {
+                            await Clipboard.setData(ClipboardData(text: pageUrl));
+                            if (mounted) {
+                              showFoodSnack(context, 'Restaurant link copied');
+                            }
+                          } catch (_) {
+                            if (mounted) {
+                              showFoodSnack(context, 'Could not copy the link');
+                            }
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -556,6 +523,55 @@ class _RestaurantDetailsState extends State<_RestaurantDetails> {
       case _Tab.photos:
         return _PhotosTab(restaurant: r);
     }
+  }
+}
+
+class _ShareOption extends StatelessWidget {
+  const _ShareOption({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.13),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: color, size: 25),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -767,7 +783,7 @@ class _Overview extends StatelessWidget {
           value: r.phone,
           onTap: () => _launch(context, Uri(scheme: 'tel', path: r.phone)),
         ),
-      if (r.businessEmail != null)
+      if (r.businessEmail != null && r.businessEmail!.isNotEmpty)
         _InfoRow(
           icon: Icons.mail_outline,
           value: r.businessEmail!,
@@ -780,39 +796,133 @@ class _Overview extends StatelessWidget {
       children: [
         Text(
           r.description.isNotEmpty ? r.description : 'No description has been added yet.',
-          style: TextStyle(height: 1.55, fontSize: 14),
+          style: TextStyle(
+            height: 1.55,
+            fontSize: 14,
+            color: context.foodMuted,
+          ),
         ),
-        if (infoRows.isNotEmpty || hasMap) ...[
-          SizedBox(height: 18),
+
+        // Contact information gets its own compact card.
+        if (infoRows.isNotEmpty) ...[
+          const SizedBox(height: 18),
           SoftCard(
-            padding: EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+            padding: const EdgeInsets.all(16),
+            child: Column(
               children: [
-                Expanded(
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < infoRows.length; i++) ...[
-                        if (i > 0) SizedBox(height: 14),
-                        infoRows[i],
-                      ],
-                    ],
-                  ),
-                ),
-                if (hasMap) ...[
-                  SizedBox(width: 12),
-                  MiniMap(
-                    lat: r.lat,
-                    lng: r.lng,
-                    onTap: () => _launch(context, _directionsUri(r)),
-                  ),
+                for (var i = 0; i < infoRows.length; i++) ...[
+                  if (i > 0) ...[
+                    const SizedBox(height: 13),
+                    Divider(height: 1, color: context.foodBorder),
+                    const SizedBox(height: 13),
+                  ],
+                  infoRows[i],
                 ],
               ],
             ),
           ),
         ],
+
+        // The map card always has useful content beside the preview, even
+        // when this restaurant has no phone number or opening hours.
+        if (hasMap) ...[
+          const SizedBox(height: 16),
+          Material(
+            color: context.foodCard,
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(
+              onTap: () => _launch(context, _directionsUri(r)),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: context.foodBorder),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(5, 4, 10, 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.location_on_rounded,
+                                  size: 18,
+                                  color: context.foodPrimary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Find this place',
+                                  style: displayFont(
+                                    size: 15,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              r.address.isNotEmpty
+                                  ? r.address
+                                  : 'View restaurant location on the map',
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: context.foodMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Text(
+                                  'Open in Google Maps',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: context.foodPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.arrow_outward_rounded,
+                                  size: 14,
+                                  color: context.foodPrimary,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: MiniMap(
+                        lat: r.lat,
+                        lng: r.lng,
+                        onTap: () => _launch(context, _directionsUri(r)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+
         if (r.zomatoUrl != null || r.swiggyUrl != null) ...[
-          SizedBox(height: 14),
+          const SizedBox(height: 18),
+          Text(
+            'Order delivery',
+            style: displayFont(size: 17, weight: FontWeight.w700),
+          ),
+          const SizedBox(height: 9),
           _OnlineOrderButton(restaurant: r),
         ],
       ],
@@ -826,11 +936,23 @@ class _OnlineOrderButton extends StatelessWidget {
   final Restaurant restaurant;
 
   Future<void> _openOrderOptions(BuildContext context) async {
-    final options = <({String label, String url})>[
+    final options = <({String label, String subtitle, Color color, IconData icon, String url})>[
       if (restaurant.zomatoUrl != null)
-        (label: 'Order on Zomato', url: restaurant.zomatoUrl!),
+        (
+          label: 'Zomato',
+          subtitle: 'Continue to Zomato',
+          color: const Color(0xFFE23744),
+          icon: Icons.restaurant_rounded,
+          url: restaurant.zomatoUrl!,
+        ),
       if (restaurant.swiggyUrl != null)
-        (label: 'Order on Swiggy', url: restaurant.swiggyUrl!),
+        (
+          label: 'Swiggy',
+          subtitle: 'Continue to Swiggy',
+          color: const Color(0xFFFC8019),
+          icon: Icons.delivery_dining_rounded,
+          url: restaurant.swiggyUrl!,
+        ),
     ];
 
     if (options.isEmpty) return;
@@ -840,39 +962,107 @@ class _OnlineOrderButton extends StatelessWidget {
       return;
     }
 
-    showModalBottomSheet<void>(
+    await showModalBottomSheet<void>(
       context: context,
       backgroundColor: context.foodCard,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       builder: (sheetContext) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Choose an ordering app',
-                  style: displayFont(size: 19, weight: FontWeight.w700),
-                ),
-                const SizedBox(height: 14),
-                for (final option in options)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
-                      Icons.delivery_dining,
-                      color: Color(0xFFB6F45B),
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: context.foodBorder,
+                      borderRadius: BorderRadius.circular(99),
                     ),
-                    title: Text(option.label),
-                    trailing: const Icon(Icons.open_in_new, size: 18),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _launch(context, Uri.tryParse(option.url));
-                    },
                   ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Choose an app',
+                  style: displayFont(size: 21, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'Select where you would like to order from.',
+                  style: TextStyle(fontSize: 13, color: context.foodMuted),
+                ),
+                const SizedBox(height: 17),
+                for (final option in options) ...[
+                  Material(
+                    color: context.foodSoftSurface,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _launch(context, Uri.tryParse(option.url));
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: option.color.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: Icon(
+                                option.icon,
+                                color: option.color,
+                                size: 23,
+                              ),
+                            ),
+                            const SizedBox(width: 13),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    option.label,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    option.subtitle,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: context.foodMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 19,
+                              color: context.foodMuted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                ],
               ],
             ),
           ),
@@ -883,34 +1073,68 @@ class _OnlineOrderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => _openOrderOptions(context),
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFF202020),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: const Color(0xFF383838)),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.delivery_dining,
-              color: Color(0xFFB6F45B),
-              size: 22,
-            ),
-            SizedBox(width: 9),
-            Text(
-              'Online Order',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+    return Material(
+      color: context.foodCard,
+      borderRadius: BorderRadius.circular(17),
+      child: InkWell(
+        onTap: () => _openOrderOptions(context),
+        borderRadius: BorderRadius.circular(17),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(color: context.foodBorder),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: context.foodPrimary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  Icons.delivery_dining_rounded,
+                  color: context.foodPrimary,
+                  size: 24,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Online Order',
+                      style: TextStyle(
+                        color: context.foodText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      [
+                        if (restaurant.zomatoUrl != null) 'Zomato',
+                        if (restaurant.swiggyUrl != null) 'Swiggy',
+                      ].join('  •  '),
+                      style: TextStyle(
+                        color: context.foodMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 15,
+                color: context.foodMuted,
+              ),
+            ],
+          ),
         ),
       ),
     );

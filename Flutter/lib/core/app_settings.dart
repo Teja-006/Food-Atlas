@@ -1,5 +1,6 @@
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// On-device preferences: theme, text size, onboarding and profile cache.
@@ -33,16 +34,36 @@ class AppSettings extends ChangeNotifier {
   }
 
   // --------------------------------------------------
-  // LIGHT / DARK THEME
+  // SYSTEM / LIGHT / DARK THEME
   // --------------------------------------------------
 
+  /// Defaults to system appearance on new installations.
   String get themeMode =>
-      _prefs.getString(_themeKey) ?? 'light';
+      _prefs.getString(_themeKey) ?? 'system';
 
+  /// Converts the saved preference into Flutter's ThemeMode.
+  ThemeMode get materialThemeMode {
+    switch (themeMode) {
+      case 'light':
+        return ThemeMode.light;
+
+      case 'dark':
+        return ThemeMode.dark;
+
+      case 'system':
+      default:
+        return ThemeMode.system;
+    }
+  }
+
+  /// True only when Dark Mode is manually selected.
   bool get isDarkMode => themeMode == 'dark';
 
+  /// Whether the user is following device appearance.
+  bool get isSystemTheme => themeMode == 'system';
+
   Future<void> setThemeMode(String value) async {
-    if (value != 'light' && value != 'dark') {
+    if (!['system', 'light', 'dark'].contains(value)) {
       return;
     }
 

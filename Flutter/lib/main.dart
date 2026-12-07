@@ -1,3 +1,4 @@
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -39,12 +40,15 @@ class FoodAtlasApp extends StatelessWidget {
         return MaterialApp(
           title: 'Food Atlas',
           debugShowCheckedModeBanner: false,
+
           theme: buildAppTheme(),
           darkTheme: buildDarkAppTheme(),
-          themeMode: appSettings.isDarkMode
-              ? ThemeMode.dark
-              : ThemeMode.light,
+
+          // Follow device appearance unless the user chooses manually.
+          themeMode: appSettings.materialThemeMode,
+
           onGenerateRoute: AppRoutes.generate,
+
           builder: (context, child) {
             return MediaQuery(
               data: MediaQuery.of(context).copyWith(
