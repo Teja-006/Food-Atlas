@@ -22,6 +22,7 @@ export default function Auth({ mode }) {
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [justRegistered, setJustRegistered] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const bind = (k) => ({
     value: form[k],
@@ -46,6 +47,10 @@ export default function Auth({ mode }) {
 
   const submit = (e) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      setError("Please accept the Terms and Conditions and Privacy Policy to continue.");
+      return;
+    }
     if (!isLogin && !passwordOk(form.password)) {
       setError("Please meet all password requirements below.");
       return;
@@ -56,7 +61,13 @@ export default function Auth({ mode }) {
     );
   };
 
-  const google = () => run(loginWithGoogle, goBack);
+  const google = () => {
+    if (!acceptedTerms) {
+      setError("Please accept the Terms and Conditions and Privacy Policy to continue.");
+      return;
+    }
+    run(loginWithGoogle, goBack);
+  };
 
   const forgot = () => {
     if (!form.email) return setError("Enter your email above first.");
@@ -96,7 +107,7 @@ export default function Auth({ mode }) {
       )}
 
       <div className="auth-form">
-        <button type="button" className="btn btn-google" onClick={google} disabled={busy}>
+        <button type="button" className="btn btn-google" onClick={google} disabled={busy || !acceptedTerms}>
           Continue with Google
         </button>
         <div className="divider">or use email</div>
@@ -128,6 +139,17 @@ export default function Auth({ mode }) {
               ))}
             </ul>
           )}
+          <label className="legal-consent">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(event) => setAcceptedTerms(event.target.checked)}
+                disabled={busy}
+              />
+              <span>
+                I agree to the <Link to="/terms" target="_blank" rel="noreferrer">Terms and Conditions</Link> and acknowledge the <Link to="/privacy" target="_blank" rel="noreferrer">Privacy Policy</Link>.
+              </span>
+          </label>
           {isLogin && (
             <button type="button" className="link-btn" onClick={forgot} disabled={busy}>
               Forgot your password?
@@ -135,7 +157,7 @@ export default function Auth({ mode }) {
           )}
           {error && <p className="error" role="alert">{error}</p>}
           {info && <p className="notice" role="status">{info}</p>}
-          <button className="btn" disabled={busy}>
+          <button className="btn" disabled={busy || !acceptedTerms}>
             {busy ? "Please wait..." : isLogin ? "Log in" : "Sign up"}
           </button>
         </form>
