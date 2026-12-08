@@ -576,3 +576,28 @@ footer a:hover { color: #f2b766; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Legal pages */
+.legal-page{padding-top:34px;padding-bottom:72px}
+.legal-topline{display:flex;gap:10px;align-items:center;color:var(--mute);font-size:13px;margin-bottom:34px}
+.legal-topline a{color:var(--accent);font-weight:700}
+.legal-header{max-width:780px;padding:28px 0 34px;border-bottom:1px solid var(--line)}
+.legal-eyebrow{font-size:11px;letter-spacing:.18em;font-weight:800;color:var(--accent);margin:0 0 14px}
+.legal-header h1{font-size:clamp(38px,6vw,64px);margin-bottom:14px}
+.legal-updated{font-size:13px;color:var(--mute);margin:0 0 18px}
+.legal-intro{font-size:17px;line-height:1.75;color:var(--mute);max-width:68ch;margin:0}
+.legal-layout{display:grid;grid-template-columns:230px minmax(0,760px);gap:clamp(28px,6vw,80px);align-items:start;padding-top:38px}
+.legal-toc{position:sticky;top:92px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 120px);overflow:auto;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.legal-toc strong{font-size:13px;margin-bottom:6px}
+.legal-toc a{font-size:12px;line-height:1.45;color:var(--mute);padding:3px 0}
+.legal-toc a:hover,.legal-content a{color:var(--accent)}
+.legal-content section{padding:0 0 26px;margin:0 0 26px;border-bottom:1px solid var(--line);scroll-margin-top:90px}
+.legal-content h2{font:600 22px/1.25 Manrope,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 12px}
+.legal-content p{color:var(--mute);font-size:15px;line-height:1.85;margin:0}
+.legal-related{padding-top:12px}
+.legal-related a{text-decoration:underline;font-weight:700}
+.legal-consent{display:flex!important;align-items:flex-start;gap:10px;margin:2px 0 18px!important;color:var(--mute);font-size:13px!important;line-height:1.55}
+.legal-consent input{width:17px;min-width:17px;height:17px;min-height:17px;margin:2px 0 0!important;accent-color:var(--accent);cursor:pointer}
+.legal-consent span{flex:1}
+.legal-consent a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:760px){.legal-layout{grid-template-columns:1fr}.legal-toc{position:static;max-height:260px}.legal-page{padding-top:24px}}

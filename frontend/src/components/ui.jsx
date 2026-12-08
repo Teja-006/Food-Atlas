@@ -83,6 +83,11 @@ export function Footer() {
           <Link to="/map">Map</Link>
           <Link to="/add">Add a place</Link>
         </div>
+        <div>
+          <h3>Legal</h3>
+          <Link to="/terms">Terms and Conditions</Link>
+          <Link to="/privacy">Privacy Policy</Link>
+        </div>
       </div>
       <div className="footer-bottom">
   <span>© 2026 Food Atlas</span>

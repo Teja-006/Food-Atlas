@@ -18,6 +18,7 @@ import Auth from "./pages/Auth";
 import MapPage from "./pages/MapPage";
 import { AddSpot } from "./pages/Spot";
 import MySubmissions from "./pages/MySubmissions";
+import Legal from "./pages/Legal";
 
 import "./styles/theme.css";
 
@@ -72,6 +73,9 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
+          <Route path="/terms" element={<Legal />} />
+          <Route path="/privacy" element={<Legal />} />
 
           <Route path="/login" element={<Auth mode="login" />} />
           <Route path="/register" element={<Auth mode="register" />} />
