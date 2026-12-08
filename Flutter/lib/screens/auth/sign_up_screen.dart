@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_services.dart';
@@ -8,6 +9,7 @@ import '../../core/validators.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/food_logo.dart';
 import '../../widgets/form_parts.dart';
+import '../../widgets/terms_consent.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -24,6 +26,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final AuthService _auth = authService;
 
   bool _busy = false;
+  bool _acceptedTerms = false;
+
   String? _message;
   bool _messageIsError = true;
 
@@ -40,9 +44,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
       _busy = true;
       _message = null;
     });
+
     try {
       await action();
+
       if (!mounted) return;
+
       Navigator.of(context).pushReplacementNamed(AppRoutes.home);
     } on AuthException catch (e) {
       if (mounted) {
@@ -59,17 +66,44 @@ class _SignUpScreenState extends State<SignUpScreen> {
         });
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
+  void _showConsentError() {
+    setState(() {
+      _message =
+          'Please agree to the Terms & Conditions and Privacy Policy to continue.';
+      _messageIsError = true;
+    });
+  }
+
   void _submit() {
+    if (!_acceptedTerms) {
+      _showConsentError();
+      return;
+    }
+
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    _run(() => _auth.signUp(
-          name: _name.text.trim(),
-          email: _email.text.trim(),
-          password: _password.text,
-        ));
+
+    _run(
+      () => _auth.signUp(
+        name: _name.text.trim(),
+        email: _email.text.trim(),
+        password: _password.text,
+      ),
+    );
+  }
+
+  void _google() {
+    if (!_acceptedTerms) {
+      _showConsentError();
+      return;
+    }
+
+    _run(() => _auth.signInWithGoogle());
   }
 
   @override
@@ -82,8 +116,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: context.foodIsDark
-                ? [const Color(0xFF1C1715), FoodColors.darkBackground]
-                : [const Color(0xFFFFF3E0), FoodColors.ivory],
+                ? [
+                    const Color(0xFF1C1715),
+                    FoodColors.darkBackground,
+                  ]
+                : [
+                    const Color(0xFFFFF3E0),
+                    FoodColors.ivory,
+                  ],
             stops: const [0, 0.45],
           ),
         ),
@@ -98,42 +138,58 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     tooltip: 'Back',
                     icon: const Icon(Icons.arrow_back),
                     onPressed: _busy
-    ? null
-    : () {
-        Navigator.of(context).pushReplacementNamed(
-          AppRoutes.signIn,
-        );
-      },
+                        ? null
+                        : () {
+                            Navigator.of(context).pushReplacementNamed(
+                              AppRoutes.signIn,
+                            );
+                          },
                   ),
                 ),
               ),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 36),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Center(child: FoodLogo(size: 44, showPin: false)),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 8),
+
+                          const Center(
+                            child: FoodLogo(
+                              size: 44,
+                              showPin: false,
+                            ),
+                          ),
+
+                          const SizedBox(height: 28),
+
                           Text(
                             'Create Account',
                             textAlign: TextAlign.center,
-                            style: displayFont(size: 31, weight: FontWeight.w700),
+                            style: displayFont(
+                              size: 31,
+                              weight: FontWeight.w700,
+                            ),
                           ),
-                          const SizedBox(height: 8),
+
+                          const SizedBox(height: 10),
+
                           Text(
                             'Join the Food Atlas community\nand start exploring.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 15,
-                              height: 1.45,
+                              height: 1.5,
                               color: context.foodMuted,
                             ),
                           ),
-                          const SizedBox(height: 24),
+
+                          const SizedBox(height: 32),
+
                           Form(
                             key: _formKey,
                             child: Column(
@@ -145,7 +201,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   textInputAction: TextInputAction.next,
                                   validator: Validators.name,
                                 ),
-                                const SizedBox(height: 14),
+
+                                const SizedBox(height: 16),
+
                                 AppTextField(
                                   label: 'Email',
                                   icon: Icons.mail_outline,
@@ -154,10 +212,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   textInputAction: TextInputAction.next,
                                   validator: Validators.email,
                                 ),
-                                const SizedBox(height: 14),
+
+                                const SizedBox(height: 16),
+
                                 AppTextField(
                                   label: 'Password',
-                                  hint: 'At least 8 characters, with letters and numbers',
+                                  hint:
+                                      'At least 8 characters, with letters and numbers',
                                   icon: Icons.lock_outline,
                                   controller: _password,
                                   isPassword: true,
@@ -167,26 +228,54 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               ],
                             ),
                           ),
-                          const SizedBox(height: 18),
+
+                          const SizedBox(height: 26),
+
+                          TermsConsent(
+                            value: _acceptedTerms,
+                            onChanged: (value) {
+                              setState(() {
+                                _acceptedTerms = value;
+                                _message = null;
+                              });
+                            },
+                          ),
+
+                          const SizedBox(height: 22),
+
                           if (_message != null) ...[
-                            MessageBox(text: _message!, isError: _messageIsError),
-                            const SizedBox(height: 12),
+                            MessageBox(
+                              text: _message!,
+                              isError: _messageIsError,
+                            ),
+                            const SizedBox(height: 16),
                           ],
+
                           FoodButton(
                             label: 'Sign Up',
                             icon: Icons.arrow_forward,
                             busy: _busy,
-                            onPressed: _busy ? null : _submit,
+                            onPressed: _busy || !_acceptedTerms
+                                ? null
+                                : _submit,
                           ),
-                          const SizedBox(height: 22),
+
+                          const SizedBox(height: 26),
+
                           const OrDivider(),
-                          const SizedBox(height: 16),
+
+                          const SizedBox(height: 20),
+
                           SocialButton(
                             label: 'Continue with Google',
                             leading: const GoogleMark(),
-                            onPressed: _busy ? null : () => _run(() => _auth.signInWithGoogle()),
+                            onPressed: _busy || !_acceptedTerms
+                                ? null
+                                : _google,
                           ),
-                          const SizedBox(height: 22),
+
+                          const SizedBox(height: 28),
+
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -195,7 +284,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 onTap: _busy
                                     ? null
                                     : () => Navigator.of(context)
-                                        .pushReplacementNamed(AppRoutes.signIn),
+                                        .pushReplacementNamed(
+                                          AppRoutes.signIn,
+                                        ),
                                 child: Text(
                                   'Sign In',
                                   style: TextStyle(
@@ -206,6 +297,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               ),
                             ],
                           ),
+
+                          const SizedBox(height: 12),
                         ],
                       ),
                     ),
