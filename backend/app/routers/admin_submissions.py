@@ -54,6 +54,17 @@ def list_submissions(
     return {"items": items, "total": submissions.count_documents(query)}
 
 
+@router.get("/stats")
+def submission_stats():
+    """Aggregate counts for the SecureAccess overview. No submission or user details leave Food Atlas."""
+    return {
+        "total_restaurants": restaurants.count_documents({}),
+        "pending_requests": submissions.count_documents({"status": svc.PENDING}),
+        "accepted_requests": submissions.count_documents({"status": svc.APPROVED}),
+        "denied_requests": submissions.count_documents({"status": svc.REJECTED}),
+    }
+
+
 @router.get("/{submission_id}")
 def get_submission(submission_id: str):
     doc = submissions.find_one({"_id": _oid(submission_id)})
