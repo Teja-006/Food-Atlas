@@ -24,7 +24,11 @@ class _MoodTickerState extends State<MoodTicker>
   late final AnimationController _controller;
 
   double _groupWidth = 0;
+  double _baseOffset = 0;
+
   bool _measureScheduled = false;
+  bool _isDragging = false;
+
   String? _selectedMood;
 
   static const List<_MoodItem> _moods = [
@@ -60,6 +64,14 @@ class _MoodTickerState extends State<MoodTicker>
     );
   }
 
+  double get _currentOffset {
+    if (_groupWidth <= 0) return 0;
+
+    return (_baseOffset +
+            _controller.value * _groupWidth) %
+        _groupWidth;
+  }
+
   void _measureGroup() {
     if (_measureScheduled) return;
 
@@ -83,13 +95,67 @@ class _MoodTickerState extends State<MoodTicker>
       if (width <= 0) return;
 
       if ((_groupWidth - width).abs() > 0.5) {
-        setState(() => _groupWidth = width);
-      }
+        setState(() {
+          _groupWidth = width;
+          _baseOffset = 0;
+        });
 
-      if (!_controller.isAnimating) {
-        _controller.repeat();
+        _controller
+          ..stop()
+          ..value = 0;
+
+        _resumeAutoScroll();
       }
     });
+  }
+
+  void _pauseAutoScroll() {
+    if (_groupWidth <= 0) return;
+
+    _baseOffset = _currentOffset;
+
+    _controller
+      ..stop()
+      ..value = 0;
+  }
+
+  void _resumeAutoScroll() {
+    if (!mounted ||
+        _groupWidth <= 0 ||
+        _isDragging ||
+        _controller.isAnimating) {
+      return;
+    }
+
+    _controller.repeat();
+  }
+
+  void _onDragStart(DragStartDetails details) {
+    _isDragging = true;
+    _pauseAutoScroll();
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (_groupWidth <= 0) return;
+
+    setState(() {
+      _baseOffset =
+          (_baseOffset - details.delta.dx) % _groupWidth;
+
+      if (_baseOffset < 0) {
+        _baseOffset += _groupWidth;
+      }
+    });
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    _isDragging = false;
+    _resumeAutoScroll();
+  }
+
+  void _onDragCancel() {
+    _isDragging = false;
+    _resumeAutoScroll();
   }
 
   void _selectMood(_MoodItem mood) {
@@ -165,8 +231,7 @@ class _MoodTickerState extends State<MoodTicker>
       key: key,
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final mood in _moods)
-          _buildChip(mood),
+        for (final mood in _moods) _buildChip(mood),
       ],
     );
   }
@@ -185,24 +250,18 @@ class _MoodTickerState extends State<MoodTicker>
       height: 66,
       child: ClipRect(
         child: MouseRegion(
-          onEnter: (_) => _controller.stop(),
-          onExit: (_) {
-            if (_groupWidth > 0) {
-              _controller.repeat();
-            }
-          },
+          onEnter: (_) => _pauseAutoScroll(),
+          onExit: (_) => _resumeAutoScroll(),
           child: GestureDetector(
-            onLongPressStart: (_) => _controller.stop(),
-            onLongPressEnd: (_) {
-              if (_groupWidth > 0) {
-                _controller.repeat();
-              }
-            },
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: _onDragStart,
+            onHorizontalDragUpdate: _onDragUpdate,
+            onHorizontalDragEnd: _onDragEnd,
+            onHorizontalDragCancel: _onDragCancel,
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, child) {
-                final offset =
-                    _groupWidth * _controller.value;
+                final offset = _currentOffset;
 
                 return Transform.translate(
                   offset: Offset(-offset, 0),
