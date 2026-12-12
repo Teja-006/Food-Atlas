@@ -1,3 +1,6 @@
+
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -15,20 +18,30 @@ class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
   @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  State<OnboardingScreen> createState() =>
+      _OnboardingScreenState();
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _pageCount = 3;
+  static const _autoScrollDuration = Duration(seconds: 5);
+
   final _controller = PageController();
+
+  Timer? _autoScrollTimer;
+
   int _page = 0;
 
-  /// Real top-rated restaurants for the illustration on screen 2 (optional).
-  late final Future<List<Restaurant>> _topSpots = _loadTopSpots();
+  /// Real top-rated restaurants for the illustration on screen 2.
+  late final Future<List<Restaurant>> _topSpots =
+      _loadTopSpots();
 
   Future<List<Restaurant>> _loadTopSpots() async {
     try {
-      final page = await restaurantRepository.search(sort: 'rating', limit: 3);
+      final page = await restaurantRepository.search(
+        sort: 'rating',
+        limit: 3,
+      );
       return page.items;
     } catch (_) {
       return const [];
@@ -36,22 +49,75 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduleAutoScroll();
+    });
   }
 
+  /// Automatically moves to the next page.
+  /// Page 3 loops back to Page 1.
+  void _scheduleAutoScroll() {
+    _autoScrollTimer?.cancel();
+
+    if (!mounted) return;
+
+    _autoScrollTimer = Timer(
+      _autoScrollDuration,
+      () {
+        if (!mounted || !_controller.hasClients) return;
+
+        final nextPage = (_page + 1) % _pageCount;
+
+        _controller.animateToPage(
+          nextPage,
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeInOutCubic,
+        );
+      },
+    );
+  }
+
+  /// Called after automatic or manual page changes.
+  void _onPageChanged(int index) {
+    if (!mounted) return;
+
+    setState(() {
+      _page = index;
+    });
+
+    // Restart the five-second timer from the new page.
+    _scheduleAutoScroll();
+  }
+
+  /// Manually navigate using the buttons.
   void _goTo(int page) {
+    _autoScrollTimer?.cancel();
+
     _controller.animateToPage(
       page,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeInOutCubic,
     );
   }
 
   void _finish() {
+    _autoScrollTimer?.cancel();
+
     appSettings.markOnboardingSeen();
-    Navigator.of(context).pushReplacementNamed(AppRoutes.signIn);
+
+    Navigator.of(context).pushReplacementNamed(
+      AppRoutes.signIn,
+    );
+  }
+
+  @override
+  void dispose() {
+    _autoScrollTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -66,8 +132,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: context.foodIsDark
-                ? [const Color(0xFF1C1715), FoodColors.darkBackground]
-                : [const Color(0xFFFFF6E8), FoodColors.ivory],
+                ? [
+                    const Color(0xFF1C1715),
+                    FoodColors.darkBackground,
+                  ]
+                : [
+                    const Color(0xFFFFF6E8),
+                    FoodColors.ivory,
+                  ],
           ),
         ),
         child: SafeArea(
@@ -98,18 +170,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
               ),
+
               Expanded(
                 child: PageView(
                   controller: _controller,
-                  onPageChanged: (i) => setState(() => _page = i),
+                  onPageChanged: _onPageChanged,
                   children: [
                     _OnboardingPage(
                       illustration: const _HyderabadIllustration(),
                       title: 'Explore Hyderabad\nThrough Food.',
-                      body: 'Find restaurants, hidden gems, and local favourites across the city.',
+                      body:
+                          'Find restaurants, hidden gems, and local favourites across the city.',
                     ),
                     _OnboardingPage(
-                      illustration: _TopSpotsIllustration(spots: _topSpots),
+                      illustration: _TopSpotsIllustration(
+                        spots: _topSpots,
+                      ),
                       title: 'Discover\nTop Food Spots.',
                       body:
                           'From iconic restaurants to underrated local gems, find your next favourite meal.',
@@ -123,12 +199,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ],
                 ),
               ),
-              PageDots(count: _pageCount, index: _page),
+
+              PageDots(
+                count: _pageCount,
+                index: _page,
+              ),
+
               const SizedBox(height: 22),
+
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 26),
+                padding: const EdgeInsets.fromLTRB(
+                  24,
+                  0,
+                  24,
+                  26,
+                ),
                 child: _page == 0
-                    ? FoodButton(label: 'Get Started', icon: Icons.arrow_forward, onPressed: _finish)
+                    ? FoodButton(
+                        label: 'Get Started',
+                        icon: Icons.arrow_forward,
+                        onPressed: _finish,
+                      )
                     : Row(
                         children: [
                           Material(
@@ -143,9 +234,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           const SizedBox(width: 16),
                           Expanded(
                             child: FoodButton(
-                              label: isLast ? 'Get Started' : 'Next',
+                              label: isLast
+                                  ? 'Get Started'
+                                  : 'Next',
                               icon: Icons.arrow_forward,
-                              onPressed: isLast ? _finish : () => _goTo(_page + 1),
+                              onPressed: isLast
+                                  ? _finish
+                                  : () => _goTo(_page + 1),
                             ),
                           ),
                         ],
@@ -178,10 +273,10 @@ class _OnboardingPage extends StatelessWidget {
       children: [
         if (topSlot != null) topSlot!,
         Expanded(
-  child: SizedBox.expand(
-    child: illustration,
-  ),
-),
+          child: SizedBox.expand(
+            child: illustration,
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28),
           child: Column(
@@ -189,7 +284,10 @@ class _OnboardingPage extends StatelessWidget {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: displayFont(size: 31, weight: FontWeight.w700),
+                style: displayFont(
+                  size: 31,
+                  weight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
@@ -210,7 +308,6 @@ class _OnboardingPage extends StatelessWidget {
   }
 }
 
-
 class _HyderabadIllustration extends StatelessWidget {
   const _HyderabadIllustration();
 
@@ -219,7 +316,6 @@ class _HyderabadIllustration extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Full-screen Charminar background.
         ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (rect) => const LinearGradient(
@@ -234,7 +330,6 @@ class _HyderabadIllustration extends StatelessWidget {
           child: const CharminarArt(),
         ),
 
-        // Soft overlay behind the branding for readability.
         Positioned(
           top: 0,
           left: 0,
@@ -247,8 +342,14 @@ class _HyderabadIllustration extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    (context.foodIsDark ? FoodColors.darkBackground : FoodColors.ivory).withOpacity(0.35),
-                    (context.foodIsDark ? FoodColors.darkBackground : FoodColors.ivory).withOpacity(0.12),
+                    (context.foodIsDark
+                            ? FoodColors.darkBackground
+                            : FoodColors.ivory)
+                        .withOpacity(0.35),
+                    (context.foodIsDark
+                            ? FoodColors.darkBackground
+                            : FoodColors.ivory)
+                        .withOpacity(0.12),
                     Colors.transparent,
                   ],
                 ),
@@ -257,45 +358,42 @@ class _HyderabadIllustration extends StatelessWidget {
           ),
         ),
 
-        // Text-only Food Atlas branding. No location pin.
         Positioned(
           top: 20,
           left: 0,
           right: 0,
           child: Center(
             child: Column(
-  mainAxisSize: MainAxisSize.min,
-  children: [
-    Text(
-      'Food Atlas',
-      textAlign: TextAlign.center,
-      style: displayFont(
-        size: 46,
-        weight: FontWeight.w800,
-      ).copyWith(
-        color: FoodColors.espresso, // Original colour
-        letterSpacing: 0.3,
-        height: 1.1,
-      ),
-    ),
-
-    const SizedBox(height: 5),
-
-    Transform.translate(
-      offset: const Offset(8, -4), // 8px right, 4px up
-      child: const Text(
-        'DISCOVER  •  DINE  •  SHARE',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 15,
-          letterSpacing: 2.5,
-          color: FoodColors.espresso,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    ),
-  ],
-),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Food Atlas',
+                  textAlign: TextAlign.center,
+                  style: displayFont(
+                    size: 46,
+                    weight: FontWeight.w800,
+                  ).copyWith(
+                    color: FoodColors.espresso,
+                    letterSpacing: 0.3,
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Transform.translate(
+                  offset: const Offset(8, -4),
+                  child: const Text(
+                    'DISCOVER  •  DINE  •  SHARE',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      letterSpacing: 2.5,
+                      color: FoodColors.espresso,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -304,7 +402,9 @@ class _HyderabadIllustration extends StatelessWidget {
 }
 
 class _TopSpotsIllustration extends StatelessWidget {
-  const _TopSpotsIllustration({required this.spots});
+  const _TopSpotsIllustration({
+    required this.spots,
+  });
 
   final Future<List<Restaurant>> spots;
 
@@ -315,8 +415,8 @@ class _TopSpotsIllustration extends StatelessWidget {
         future: spots,
         builder: (context, snapshot) {
           final items = snapshot.data ?? const <Restaurant>[];
+
           if (items.isEmpty) {
-            // Illustration only; shown while loading or when the API has no data.
             return const SignatureFoodCard(
               name: 'Paradise Biryani',
               location: 'Secunderabad  •  Biryani',
@@ -324,13 +424,21 @@ class _TopSpotsIllustration extends StatelessWidget {
               tilted: true,
             );
           }
+
           final top = items.first;
+
           return SignatureFoodCard(
             name: top.name,
-            location: [top.address, top.cuisine].where((s) => s.isNotEmpty).join('  •  '),
+            location: [
+              top.address,
+              top.cuisine,
+            ].where((s) => s.isNotEmpty).join('  •  '),
             rating: top.rating,
             imageUrl: top.heroImage,
-            backImageUrls: [for (final r in items.skip(1)) if (r.heroImage != null) r.heroImage!],
+            backImageUrls: [
+              for (final r in items.skip(1))
+                if (r.heroImage != null) r.heroImage!,
+            ],
             tilted: true,
           );
         },
@@ -361,7 +469,9 @@ class _FoodMapIllustration extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: context.foodSoftSurface,
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: context.foodBorder),
+                  border: Border.all(
+                    color: context.foodBorder,
+                  ),
                   boxShadow: FoodShadows.soft,
                 ),
                 child: const _LiveMapPreview(),
@@ -375,12 +485,18 @@ class _FoodMapIllustration extends StatelessWidget {
             const Positioned(
               top: 128,
               right: -8,
-              child: _FloatingChip(icon: Icons.add_circle_outline, label: 'Add\nRestaurants'),
+              child: _FloatingChip(
+                icon: Icons.add_circle_outline,
+                label: 'Add\nRestaurants',
+              ),
             ),
             const Positioned(
               bottom: 8,
               left: 22,
-              child: _FloatingChip(icon: Icons.group_outlined, label: 'Share\nwith Friends'),
+              child: _FloatingChip(
+                icon: Icons.group_outlined,
+                label: 'Share\nwith Friends',
+              ),
             ),
           ],
         ),
@@ -390,7 +506,10 @@ class _FoodMapIllustration extends StatelessWidget {
 }
 
 class _FloatingChip extends StatelessWidget {
-  const _FloatingChip({required this.icon, required this.label});
+  const _FloatingChip({
+    required this.icon,
+    required this.label,
+  });
 
   final IconData icon;
   final String label;
@@ -398,7 +517,10 @@ class _FloatingChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 10,
+      ),
       decoration: BoxDecoration(
         color: FoodColors.cream,
         borderRadius: BorderRadius.circular(16),
@@ -407,11 +529,19 @@ class _FloatingChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 20, color: FoodColors.brown),
+          Icon(
+            icon,
+            size: 20,
+            color: FoodColors.brown,
+          ),
           const SizedBox(width: 8),
           Text(
             label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.2),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+            ),
           ),
         ],
       ),
@@ -419,7 +549,8 @@ class _FloatingChip extends StatelessWidget {
   }
 }
 
-/// Hyderabad on a real Google Map, non-interactive, used as the map illustration.
+/// Hyderabad on a real Google Map, non-interactive,
+/// used as the map illustration.
 class _LiveMapPreview extends StatelessWidget {
   const _LiveMapPreview();
 
